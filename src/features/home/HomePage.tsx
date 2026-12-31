@@ -21,7 +21,10 @@ import { BreakSheet, EarlyExitSheet, ReminderSheet } from './sheets'
 
 type OpenSheet = 'early' | 'break' | 'reminder' | 'forgot' | 'confirm-short' | 'confirm-long' | null
 
-/** Dopo una timbratura il pulsante ignora altri tocchi per questo tempo. */
+/**
+ * Dopo una timbratura il pulsante ignora altri tocchi per questo tempo. Si misura con
+ * performance.now(): con l'ora del telefono, correggerla all'indietro lascerebbe il pulsante bloccato.
+ */
 const COOLDOWN_MS = 1500
 
 export function HomePage() {
@@ -39,12 +42,12 @@ export function HomePage() {
   const result = day ? dayResult(day) : null
 
   const punch = async (action: () => Promise<Change>, message: (change: Change) => string) => {
-    if (saving || Date.now() < lockedUntil.current) return
+    if (saving || performance.now() < lockedUntil.current) return
     setSaving(true)
     setSheet(null)
     try {
       const change = await action()
-      lockedUntil.current = Date.now() + COOLDOWN_MS
+      lockedUntil.current = performance.now() + COOLDOWN_MS
       navigator.vibrate?.(30)
       toast({
         message: message(change),
@@ -76,7 +79,7 @@ export function HomePage() {
     punch(punchOutOnly, ({ saved }) => `Uscita registrata alle ${instantTime(saved.clockOut!)}`)
 
   const requestLeave = () => {
-    if (!day?.clockIn || Date.now() < lockedUntil.current) return
+    if (!day?.clockIn || performance.now() < lockedUntil.current) return
     const elapsed = minutesBetween(day.clockIn, toInstant(Date.now()))
     if (elapsed < SHORT_SHIFT_MINUTES) setSheet('confirm-short')
     else if (elapsed > LONG_SHIFT_MINUTES) setSheet('confirm-long')

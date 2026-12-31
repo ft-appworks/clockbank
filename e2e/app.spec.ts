@@ -85,10 +85,20 @@ test("uscita subito dopo l'ingresso: chiede conferma", async ({ page }) => {
   await expect(button(page, 'Giornata completata')).toBeVisible()
 })
 
+test("ora del telefono corretta all'indietro: il pulsante risponde ancora", async ({ page }) => {
+  await openApp(page, rome(DAY, '09:15'))
+  await button(page, 'Timbra entrata').click()
+  await expect(page.getByText('Ingresso registrato alle 09:15')).toBeVisible()
+  await page.clock.setSystemTime(rome(DAY, '08:15'))
+  await page.clock.runFor(2000)
+  await button(page, 'Timbra uscita').click()
+  await expect(page.getByRole('dialog')).toContainText("Timbrare già l'uscita?")
+})
+
 test('turno che termina dopo la mezzanotte', async ({ page }) => {
   await openApp(page, rome(DAY, '22:00'))
   await button(page, 'Timbra entrata').click()
-  await expect(page.getByTestId('hero-time')).toHaveText('06:45')
+  await expect(page.getByText('Ingresso registrato alle 22:00')).toBeVisible()
   await jumpTo(page, rome('2027-01-15', '06:45', 5))
   await expect(page.getByTestId('status')).toHaveText('In servizio')
   await button(page, 'Timbra uscita').click()
