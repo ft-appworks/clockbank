@@ -20,7 +20,7 @@ function day(date: string, inTime: string | null, outTime: string | null, extra:
     date,
     clockIn: inTime ? at(date, inTime) : null,
     clockOut: outTime ? at(next ? addDays(date, 1) : date, outTime) : null,
-    breakMinutes: 45, targetMinutes: 480, note: '',
+    breakMinutes: 45, targetMinutes: 480, absence: null, plannedEarlyMinutes: null, note: '',
     createdAt: '2027-01-01T00:00:00.000Z', updatedAt: '2027-01-01T00:00:00.000Z', deletedAt: null,
     ...extra,
   }
@@ -182,7 +182,7 @@ describe('statistiche', () => {
   it('riepiloga il mese', () => {
     const { from, to } = monthRange('2027-01')
     expect(summarize(rowsBetween(ledger, from, to))).toEqual({
-      days: 3, worked: 495 + 450 + 525, overtime: 60, deficit: -30, balance: 30, average: 490, incomplete: 1,
+      days: 3, worked: 495 + 450 + 525, overtime: 60, deficit: -30, balance: 30, average: 490,
     })
   })
 
@@ -221,7 +221,7 @@ describe('calendario e fuso', () => {
 describe('validazione manuale', () => {
   const now = ms('2027-01-13', '12:00')
   const draft = (d: Partial<DayDraft>): DayDraft => ({
-    date: '2027-01-12', inTime: '08:15', outTime: '17:00', breakMinutes: 45, targetMinutes: 480, note: '', ...d,
+    date: '2027-01-12', inTime: '08:15', outTime: '17:00', breakMinutes: 45, targetMinutes: 480, absence: null, note: '', ...d,
   })
   it.each([
     ['valida', {}, null],

@@ -6,7 +6,7 @@
   --card: #ffffff;
   --field: #eeeef5;
   --ink: #16161f;
-  --muted: #61616f;
+  --muted: #5a5a68;
   --line: #e2e2ec;
   --axis: #b9b9c8;
   --primary: #5546d6;
@@ -20,6 +20,8 @@
   --warn-soft: #fdeed3;
   --in: #0f7a43;
   --out: #c42b32;
+  --absence: #0a6a83;
+  --absence-soft: #d8f0f6;
 }
 
 :root[data-theme='dark'] {
@@ -42,6 +44,8 @@
   --warn-soft: #3d2c10;
   --in: #13834a;
   --out: #cb3239;
+  --absence: #6fcbe2;
+  --absence-soft: #123641;
 }
 
 @theme inline {
@@ -64,6 +68,8 @@
   --color-warn-soft: var(--warn-soft);
   --color-in: var(--in);
   --color-out: var(--out);
+  --color-absence: var(--absence);
+  --color-absence-soft: var(--absence-soft);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -74,7 +80,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-bg font-sans text-ink antialiased;
+    @apply relative isolate min-h-dvh bg-bg font-sans text-ink antialiased;
     overscroll-behavior-y: none;
   }
   button,
@@ -182,4 +188,77 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Cielo della Home */
+.sky {
+  transition: background-color 600ms ease;
+}
+.sky-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.8;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 22%, #fff, transparent),
+    radial-gradient(1px 1px at 28% 38%, #fff, transparent),
+    radial-gradient(1.4px 1.4px at 46% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 63% 32%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 78% 24%, #fff, transparent),
+    radial-gradient(1px 1px at 92% 40%, #fff, transparent),
+    radial-gradient(1px 1px at 6% 58%, #fff, transparent),
+    radial-gradient(1.3px 1.3px at 95% 66%, #fff, transparent),
+    radial-gradient(1px 1px at 10% 82%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 88% 86%, #fff, transparent);
+}
+.cloud {
+  animation: drift 90s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: translateX(3.5rem);
+  }
+}
+.sun-band {
+  container-type: size;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 10rem;
+  margin: 0 1.75rem;
+}
+.sun-arc {
+  display: none;
+  position: absolute;
+  inset: 1.1rem 0 0.9rem;
+}
+@container (min-height: 4rem) {
+  .sun-arc {
+    display: block;
+  }
+}
+.sun-arc > svg:first-child {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.celestial {
+  position: absolute;
+  width: 2rem;
+  height: 2rem;
+  transform: translate(-50%, 50%);
+  transition: left 900ms ease, bottom 900ms ease;
+}
+.sun {
+  border-radius: 999px;
+  background: #ffcf4a;
+  box-shadow:
+    0 0 0 5px rgb(255 216 107 / 0.35),
+    0 0 26px 8px rgb(255 206 84 / 0.55);
+}
+.sun-dim {
+  background: #f2c14e;
+  box-shadow:
+    0 0 0 5px rgb(242 193 78 / 0.18),
+    0 0 26px 8px rgb(242 193 78 / 0.22);
 }

@@ -3,13 +3,13 @@ import { useState } from 'react'
 import { useToast } from '../../components/Toast'
 import { Balance, Button, Chip, DurationInput, DurationPicker, Field, Sheet } from '../../components/ui'
 import { exitIcs, googleCalendarUrl } from '../../data/calendar'
-import { setBreak } from '../../data/days-repo'
+import { patchDay } from '../../data/days-repo'
 import { deliverFile } from '../../data/files'
 import { updateSettings } from '../../data/settings-repo'
 import { formatDuration } from '../../domain/balance'
 import { simulateEarlyExit } from '../../domain/early-exit'
 import { addMinutes, instantMs, instantTime, romeInstant, timeOf, type DateKey, type Instant } from '../../domain/time'
-import { expectedExit, type WorkDay } from '../../domain/workday'
+import { dueMinutes, expectedExit, type WorkDay } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
 import { isIos } from '../../hooks/useInstall'
 import { useNow } from '../../hooks/useNow'
@@ -17,18 +17,31 @@ import { BREAK_PRESETS } from '../history/DayEditor'
 
 const EARLY_PRESETS = [15, 30, 45, 60]
 
-export function EarlyExitSheet({ day, today, onClose }: { day: WorkDay | null; today: DateKey; onClose: () => void }) {
-  const { total, settings } = useData()
+type Plan = Pick<WorkDay, 'targetMinutes' | 'breakMinutes' | 'absence'>
+
+/** `day` è il turno aperto; senza turno si parte da un ingresso ipotetico con i valori di `plan`. */
+export function EarlyExitSheet({
+  day, plan, today, onClose,
+}: { day: WorkDay | null; plan: Plan; today: DateKey; onClose: () => void }) {
+  const { total } = useData()
+  const toast = useToast()
   const now = useNow(10_000)
-  const [minutes, setMinutes] = useState(30)
-  const [custom, setCustom] = useState(false)
+  const fixed = day?.plannedEarlyMinutes ?? null
+  const [minutes, setMinutes] = useState(fixed ?? 30)
+  const [custom, setCustom] = useState(!EARLY_PRESETS.includes(fixed ?? 30))
   const [assumedIn, setAssumedIn] = useState(() => timeOf(Date.now()))
 
   const assumed = romeInstant(today, assumedIn)
   const ordinary =
     (day && expectedExit(day)) ??
-    (assumed && addMinutes(assumed, settings.targetMinutes + settings.breakMinutes))
-  const sim = ordinary && simulateEarlyExit({ ordinary, balance: total, minutes, nowMs: now })
+    (assumed && addMinutes(assumed, dueMinutes(plan) + plan.breakMinutes))
+  const sim = ordinary ? simulateEarlyExit({ ordinary, balance: total, minutes, nowMs: now }) : null
+  const keep = async (early: number | null) => {
+    if (!day || !sim) return
+    await patchDay(day.date, { plannedEarlyMinutes: early })
+    toast({ message: early ? `In Home vedrai l'uscita delle ${instantTime(sim.early)}` : "In Home torna l'uscita ordinaria" })
+    onClose()
+  }
   const leavingNow = ordinary ? Math.max(0, Math.ceil((instantMs(ordinary) - now) / 60_000)) : 0
 
   return (
@@ -100,8 +113,18 @@ export function EarlyExitSheet({ day, today, onClose }: { day: WorkDay | null; t
           )}
         </div>
       )}
+      {day && (
+        <div className="mt-5 grid gap-2">
+          <Button disabled={!sim || sim.passed || minutes === 0} onClick={() => void keep(minutes)}>
+            Tieni in Home
+          </Button>
+          {fixed !== null && (
+            <Button tone="plain" onClick={() => void keep(null)}>Torna all'uscita ordinaria</Button>
+          )}
+        </div>
+      )}
       <p className="mt-4 px-1 text-sm text-muted">
-        È una simulazione. Il saldo cambia solo quando timbri l'uscita.
+        Il saldo cambia solo quando timbri l'uscita.
       </p>
     </Sheet>
   )
@@ -131,7 +154,7 @@ export function BreakSheet({ day, onClose }: { day: WorkDay; onClose: () => void
       <Button
         className="mt-5 w-full"
         onClick={async () => {
-          await setBreak(day.date, Math.min(value, 240))
+          await patchDay(day.date, { breakMinutes: Math.min(value, 240) })
           toast({ message: 'Pausa aggiornata' })
           onClose()
         }}

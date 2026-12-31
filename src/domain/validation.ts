@@ -2,7 +2,7 @@ import {
   addDays, formatLongDay, instantMs, instantTime, isDateKey, minutesBetween, romeInstant,
   type DateKey, type Instant,
 } from './time'
-import { MAX_SHIFT_MINUTES, type WorkDay } from './workday'
+import { ABSENCES, MAX_SHIFT_MINUTES, type Absence, type WorkDay } from './workday'
 import { formatDuration } from './balance'
 
 export interface DayDraft {
@@ -12,6 +12,7 @@ export interface DayDraft {
   outTime: string
   breakMinutes: number
   targetMinutes: number
+  absence: Absence | null
   note: string
 }
 
@@ -27,8 +28,13 @@ export const LIMITS = { break: 240, target: 960 } as const
 
 const DST_ERROR = "Questo orario non esiste: quella notte scatta l'ora legale."
 
+/** Ferie, permesso, malattia o recupero per l'intera giornata: non prevedono timbrature. */
+export const excludesTimes = (absence: Absence | null) =>
+  absence !== null && absence.minutes === null && absence.kind !== 'festivita'
+
 /** Un'uscita precedente all'ingresso è intesa come giorno successivo. */
 export function resolveTimes(draft: DayDraft): ResolvedTimes | { error: string } {
+  if (excludesTimes(draft.absence)) return { clockIn: null, clockOut: null, nextDay: false }
   let clockIn: Instant | null = null
   let clockOut: Instant | null = null
   let nextDay = false
@@ -51,9 +57,19 @@ export function validateDraft(
   nowMs: number,
 ): string | null {
   if (!isDateKey(draft.date)) return 'Scegli una data valida.'
-  if (!draft.inTime && !draft.outTime) return "Inserisci almeno l'ingresso o l'uscita."
+  if (!draft.absence && !draft.inTime && !draft.outTime) {
+    return "Inserisci almeno l'ingresso o l'uscita."
+  }
   if (!inRange(draft.breakMinutes, LIMITS.break)) return 'La pausa può durare al massimo 4 ore.'
   if (!inRange(draft.targetMinutes, LIMITS.target)) return 'Le ore dovute possono essere al massimo 16.'
+  const { absence } = draft
+  if (absence && absence.minutes !== null) {
+    const { label } = ABSENCES[absence.kind]
+    if (absence.minutes <= 0) return `Indica quante ore di ${label.toLowerCase()}.`
+    if (absence.minutes >= draft.targetMinutes) {
+      return `Le ore di ${label.toLowerCase()} coprono tutta la giornata: scegli "Giornata intera".`
+    }
+  }
 
   const times = resolveTimes(draft)
   if ('error' in times) return times.error

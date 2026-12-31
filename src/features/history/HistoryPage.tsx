@@ -1,17 +1,18 @@
-import { ChevronRight, CircleAlert, Plus, StickyNote } from 'lucide-react'
+import { CalendarOff, ChevronRight, CircleAlert, Plus, StickyNote } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { availableYears, MonthNav } from '../../components/MonthNav'
+import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
 import { Balance, Button, Card, PageTitle, Segmented } from '../../components/ui'
 import type { LedgerRow } from '../../domain/balance'
 import { formatDuration } from '../../domain/balance'
 import { rowsBetween, summarize } from '../../domain/stats'
 import {
   addDays, formatDayMonth, formatMonth, formatShortDay, instantDate, instantTime, monthOf,
-  monthRange, weekStart, type MonthKey,
+  monthRange, weekStart, type DateKey, type MonthKey,
 } from '../../domain/time'
-import { dayStatus } from '../../domain/workday'
+import { ABSENCES, dayStatus, isAbsent } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
 import { useToday } from '../../hooks/useNow'
+import { AbsenceSheet } from './AbsenceSheet'
 import { DayEditor, suggestDate, type EditorTarget } from './DayEditor'
 
 type View = 'day' | 'week' | 'month'
@@ -22,6 +23,7 @@ export function HistoryPage() {
   const [view, setView] = useState<View>('day')
   const [month, setMonth] = useState<MonthKey>(() => monthOf(today))
   const [editing, setEditing] = useState<EditorTarget | null>(null)
+  const [addingAbsence, setAddingAbsence] = useState(false)
   const range = monthRange(month)
   const open = (row: LedgerRow) => setEditing({ day: row.day })
 
@@ -29,9 +31,14 @@ export function HistoryPage() {
     <div className="grid gap-3 pb-4">
       <PageTitle
         action={
-          <Button tone="soft" className="px-4" onClick={() => setEditing({ newDate: suggestDate(days, today) })}>
-            <Plus size={20} aria-hidden /> Aggiungi
-          </Button>
+          <div className="flex gap-2">
+            <Button tone="soft" className="px-4" onClick={() => setAddingAbsence(true)}>
+              <CalendarOff size={18} aria-hidden /> Assenza
+            </Button>
+            <Button tone="soft" className="w-12 px-0!" aria-label="Aggiungi giornata" onClick={() => setEditing({ newDate: suggestDate(days, today) })}>
+              <Plus size={22} aria-hidden />
+            </Button>
+          </div>
         }
       >
         Storico
@@ -46,9 +53,17 @@ export function HistoryPage() {
           { value: 'month', label: 'Mese' },
         ]}
       />
-      <MonthNav month={month} years={availableYears(days, today)} today={today} yearOnly={view === 'month'} onChange={setMonth} />
+      <MonthNav month={month} years={availableYears(days, today)} last={lastMonth(days, today)} yearOnly={view === 'month'} onChange={setMonth} />
 
-      {view === 'day' && <DayList rows={rowsBetween(ledger, range.from, range.to)} onOpen={open} empty={`Nessuna timbratura a ${formatMonth(month).toLowerCase()}.`} />}
+      {view === 'day' && (
+        <MonthDays
+          key={month}
+          rows={rowsBetween(ledger, range.from, range.to)}
+          today={today}
+          onOpen={open}
+          empty={`Nessuna timbratura a ${formatMonth(month).toLowerCase()}.`}
+        />
+      )}
       {view === 'week' && <WeekList ledger={ledger} month={month} onOpen={open} />}
       {view === 'month' && (
         <MonthList
@@ -60,6 +75,7 @@ export function HistoryPage() {
           }}
         />
       )}
+      {addingAbsence && <AbsenceSheet from={today} onClose={() => setAddingAbsence(false)} />}
       {editing && <DayEditor target={editing} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -67,6 +83,27 @@ export function HistoryPage() {
 
 function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-3xl bg-card px-6 py-12 text-center text-muted">{children}</p>
+}
+
+/** Le assenze programmate stanno in un gruppo a parte, così oggi resta in cima. */
+function MonthDays({
+  rows, today, onOpen, empty,
+}: { rows: LedgerRow[]; today: DateKey; onOpen: (row: LedgerRow) => void; empty: string }) {
+  const planned = rows.filter((r) => r.day.date > today)
+  const past = rows.filter((r) => r.day.date <= today)
+  if (!planned.length) return <DayList rows={past} onOpen={onOpen} empty={empty} />
+  return (
+    <>
+      <details className="group" open={!past.length}>
+        <summary className="flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-absence">
+          In programma: {planned.length} {planned.length === 1 ? 'giornata' : 'giornate'}
+          <ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden />
+        </summary>
+        <DayList rows={planned} onOpen={onOpen} empty="" />
+      </details>
+      {past.length > 0 && <DayList rows={past} onOpen={onOpen} empty="" />}
+    </>
+  )
 }
 
 function DayList({ rows, onOpen, empty }: { rows: LedgerRow[]; onOpen: (row: LedgerRow) => void; empty: string }) {
@@ -83,14 +120,20 @@ function DayList({ rows, onOpen, empty }: { rows: LedgerRow[]; onOpen: (row: Led
 function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
   const { day, result, running } = row
   const nextDay = day.clockOut && instantDate(day.clockOut) !== day.date
-  const inProgress = !result && dayStatus(day, Date.now()) === 'running'
+  const status = dayStatus(day, Date.now())
+  const absent = isAbsent(day)
+  const absenceLabel = day.absence && ABSENCES[day.absence.kind].label
   return (
     <button type="button" onClick={onOpen} data-testid={`day-${day.date}`} className="press block w-full px-5 py-3.5 text-left">
       <span className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">{formatShortDay(day.date)}</span>
-        {result ? (
+        {absent && !result?.balance ? (
+          <span className="text-sm font-semibold text-absence">{absenceLabel}</span>
+        ) : result ? (
           <Balance minutes={result.balance} short className="text-lg" />
-        ) : inProgress ? (
+        ) : status === 'planned' ? (
+          <span className="text-sm font-semibold text-absence">In programma</span>
+        ) : status === 'running' ? (
           <span className="text-sm font-semibold text-primary">In corso</span>
         ) : (
           <span className="flex items-center gap-1.5 text-sm font-semibold text-warn">
@@ -99,12 +142,21 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
         )}
       </span>
       <span className="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted">
-        <span className="tabular-nums">
-          {day.clockIn ? instantTime(day.clockIn) : '--:--'} - {day.clockOut ? instantTime(day.clockOut) : '--:--'}
-          {nextDay && ' (+1)'} · pausa {day.breakMinutes}
-        </span>
-        {result && <span className="tabular-nums">{formatDuration(result.worked)}</span>}
+        {absent ? (
+          <span>{result ? (result.balance ? `${absenceLabel}, dalla banca ore` : 'Giornata intera') : 'In programma'}</span>
+        ) : (
+          <span className="tabular-nums">
+            {day.clockIn ? instantTime(day.clockIn) : '--:--'} - {day.clockOut ? instantTime(day.clockOut) : '--:--'}
+            {nextDay && ' (+1)'} · {day.breakMinutes ? `pausa ${day.breakMinutes}` : 'senza pausa'}
+          </span>
+        )}
+        {result && !absent && <span className="tabular-nums">{formatDuration(result.worked)}</span>}
       </span>
+      {day.absence && !absent && (
+        <span className="mt-0.5 block text-sm font-medium text-absence">
+          {absenceLabel}{day.absence.minutes !== null && ` ${formatDuration(day.absence.minutes)}`}
+        </span>
+      )}
       {result && (
         <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
           <span>Saldo progressivo</span>
@@ -158,7 +210,7 @@ function MonthList({ ledger, year, onOpen }: { ledger: LedgerRow[]; year: string
     <Card className="divide-y divide-line overflow-hidden">
       {months.map(({ month, rows }) => {
         const s = summarize(rows)
-        const toComplete = rows.filter((r) => !r.result && dayStatus(r.day, Date.now()) !== 'running').length
+        const toComplete = rows.filter((r) => ['missingIn', 'missingOut'].includes(dayStatus(r.day, Date.now()))).length
         return (
           <button key={month} type="button" onClick={() => onOpen(month)} className="press flex w-full items-center gap-3 px-5 py-4 text-left">
             <span className="flex-1">

@@ -1,5 +1,23 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Theme } from '../data/db'
+
+const PAGE = { light: '#f5f5fa', dark: '#101017' }
+const isDarkNow = () => document.documentElement.dataset.theme === 'dark'
+const listeners = new Set<() => void>()
+
+/** Colore della barra di stato, dove il telefono lo rispetta. null = sfondo della pagina. */
+export function setStatusBarColor(color: string | null) {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', color ?? PAGE[isDarkNow() ? 'dark' : 'light'])
+}
+
+export function useIsDark(): boolean {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }, isDarkNow)
+}
 
 export function useTheme(theme: Theme | undefined) {
   useEffect(() => {
@@ -14,9 +32,8 @@ export function useTheme(theme: Theme | undefined) {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && system.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#101017' : '#f5f5fa')
+      setStatusBarColor(null)
+      listeners.forEach((l) => l())
     }
     apply()
     system.addEventListener('change', apply)

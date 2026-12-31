@@ -1,8 +1,9 @@
 import type { LedgerRow } from './balance'
 import type { DateKey } from './time'
+import type { AbsenceKind, WorkDay } from './workday'
 
 export interface Summary {
-  /** Giornate completate. */
+  /** Giornate completate con timbrature: le assenze non sono giorni lavorati. */
   days: number
   worked: number
   /** Somma dei soli saldi giornalieri positivi. */
@@ -10,10 +11,8 @@ export interface Summary {
   /** Somma dei soli saldi giornalieri negativi (valore ≤ 0). */
   deficit: number
   balance: number
-  /** Media delle ore lavorate per giornata completata, al minuto. */
+  /** Media delle ore per giorno lavorato, al minuto. */
   average: number
-  /** Giornate in corso o incomplete, escluse da tutti i totali. */
-  incomplete: number
 }
 
 export function rowsBetween(ledger: LedgerRow[], from: DateKey, to: DateKey): LedgerRow[] {
@@ -22,14 +21,11 @@ export function rowsBetween(ledger: LedgerRow[], from: DateKey, to: DateKey): Le
 
 export function summarize(rows: LedgerRow[]): Summary {
   const s: Summary = {
-    days: 0, worked: 0, overtime: 0, deficit: 0, balance: 0, average: 0, incomplete: 0,
+    days: 0, worked: 0, overtime: 0, deficit: 0, balance: 0, average: 0,
   }
-  for (const { result } of rows) {
-    if (!result) {
-      s.incomplete++
-      continue
-    }
-    s.days++
+  for (const { day, result } of rows) {
+    if (!result) continue
+    if (day.clockIn) s.days++
     s.worked += result.worked
     s.balance += result.balance
     if (result.balance > 0) s.overtime += result.balance
@@ -62,4 +58,30 @@ export function trend(ledger: LedgerRow[], initialBalance: number, from: DateKey
     if (points[1]?.date === from) points.shift()
   }
   return points
+}
+
+export interface AbsenceTotal {
+  /** Giornate intere già passate, oggi compreso. */
+  days: number
+  /** Minuti di assenza a ore, già passati. */
+  minutes: number
+  /** Giornate, intere o a ore, segnate per il futuro. */
+  planned: number
+}
+
+/** Conteggio delle assenze di un anno, per tipo. */
+export function absenceTotals(
+  days: WorkDay[],
+  year: string,
+  today: DateKey,
+): Partial<Record<AbsenceKind, AbsenceTotal>> {
+  const totals: Partial<Record<AbsenceKind, AbsenceTotal>> = {}
+  for (const { date, absence } of days) {
+    if (!absence || absence.kind === 'festivita' || !date.startsWith(year)) continue
+    const t = (totals[absence.kind] ??= { days: 0, minutes: 0, planned: 0 })
+    if (date > today) t.planned++
+    else if (absence.minutes === null) t.days++
+    else t.minutes += absence.minutes
+  }
+  return totals
 }

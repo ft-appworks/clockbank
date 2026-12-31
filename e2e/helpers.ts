@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
-import { romeInstant, addDays } from '../src/domain/time'
+import { defaultSchedule } from '../src/domain/schedule'
+import { addDays, romeInstant } from '../src/domain/time'
+import type { Absence } from '../src/domain/workday'
 
 export interface SeedDay {
   date: string
@@ -7,6 +9,8 @@ export interface SeedDay {
   out?: string
   breakMinutes?: number
   targetMinutes?: number
+  absence?: Absence
+  early?: number
   note?: string
 }
 
@@ -29,13 +33,15 @@ export async function openApp(
     clockOut: d.out ? romeInstant(d.in && d.out < d.in ? addDays(d.date, 1) : d.date, d.out) : null,
     breakMinutes: d.breakMinutes ?? 45,
     targetMinutes: d.targetMinutes ?? 480,
+    absence: d.absence ?? null,
+    plannedEarlyMinutes: d.early ?? null,
     note: d.note ?? '',
     createdAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
     deletedAt: null,
   }))
   await page.evaluate(
-    async ({ records, settings }) => {
+    async ({ records, settings, schedule }) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('clockbank-db')
         request.onsuccess = () => resolve(request.result)
@@ -44,14 +50,14 @@ export async function openApp(
       const tx = database.transaction(['days', 'settings'], 'readwrite')
       records.forEach((r) => tx.objectStore('days').put(r))
       tx.objectStore('settings').put({
-        id: 'main', targetMinutes: 480, breakMinutes: 45, initialBalance: 0, theme: 'auto',
+        id: 'main', schedule, patronSaint: null, background: 'sky', initialBalance: 0, theme: 'auto',
         exitAlert: true, lastBackupAt: new Date(Date.now()).toISOString(), onboarded: true,
         calendarReminder: null, ...settings,
       })
       await new Promise((resolve) => { tx.oncomplete = resolve })
       database.close()
     },
-    { records, settings },
+    { records, settings, schedule: defaultSchedule(480, 45) },
   )
   await page.goto(`/#/${route}`)
   await page.reload()

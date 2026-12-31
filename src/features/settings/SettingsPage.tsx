@@ -1,6 +1,6 @@
 import {
-  BellRing, ChevronRight, Clock, Coffee, FileSpreadsheet, HardDriveDownload, HardDriveUpload,
-  PiggyBank, Share, SmartphoneNfc, Undo2, type LucideIcon,
+  BellRing, CalendarDays, ChevronRight, FileSpreadsheet, HardDriveDownload, HardDriveUpload,
+  PartyPopper, PiggyBank, Share, SmartphoneNfc, Undo2, type LucideIcon,
 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -8,16 +8,17 @@ import { useToast } from '../../components/Toast'
 import { Balance, Button, Card, Chip, ConfirmSheet, cx, DurationInput, PageTitle, Section, Segmented, Sheet } from '../../components/ui'
 import { backupFileName, createBackup, undoRestore } from '../../data/backup'
 import { toCsv } from '../../data/csv'
-import { db, type Theme } from '../../data/db'
+import { db, type Background, type Theme } from '../../data/db'
 import { deliverFile } from '../../data/files'
 import { updateSettings } from '../../data/settings-repo'
-import { formatDuration } from '../../domain/balance'
 import { dateKeyOf, formatFullDay, timeOf } from '../../domain/time'
 import { useData } from '../../hooks/useData'
 import { isIos, isStandalone, useInstall } from '../../hooks/useInstall'
+import { formatMonthDay, PatronSheet } from './PatronSheet'
 import { useRestorePicker } from './RestoreSheet'
+import { ScheduleSheet, scheduleSummary } from './ScheduleSheet'
 
-type Editing = 'target' | 'break' | 'initial' | 'undo-restore' | null
+type Editing = 'schedule' | 'patron' | 'initial' | 'undo-restore' | null
 
 export function SettingsPage() {
   const { settings, ledger } = useData()
@@ -53,8 +54,8 @@ export function SettingsPage() {
 
       <Section title="Lavoro">
         <Card className="divide-y divide-line overflow-hidden">
-          <Row icon={Clock} label="Ore lavorative giornaliere" value={formatDuration(settings.targetMinutes)} onClick={() => setEditing('target')} />
-          <Row icon={Coffee} label="Pausa pranzo" value={`${settings.breakMinutes} min`} onClick={() => setEditing('break')} />
+          <Row icon={CalendarDays} label="Orario settimanale" detail={scheduleSummary(settings.schedule)} onClick={() => setEditing('schedule')} />
+          <Row icon={PartyPopper} label="Santo patrono" value={settings.patronSaint ? formatMonthDay(settings.patronSaint) : 'Nessuno'} onClick={() => setEditing('patron')} />
           <Row icon={PiggyBank} label="Saldo iniziale" value={<Balance minutes={settings.initialBalance} />} onClick={() => setEditing('initial')} />
         </Card>
       </Section>
@@ -70,6 +71,17 @@ export function SettingsPage() {
             { value: 'dark', label: 'Scuro' },
           ]}
         />
+        <div className="mt-2">
+          <Segmented<Background>
+            label="Sfondo"
+            value={settings.background}
+            onChange={(background) => void updateSettings({ background })}
+            options={[
+              { value: 'sky', label: 'Cielo' },
+              { value: 'plain', label: 'Semplice' },
+            ]}
+          />
+        </div>
       </Section>
 
       <Section title="Avvisi">
@@ -145,37 +157,9 @@ export function SettingsPage() {
 
       <p className="mt-8 text-center text-sm text-muted">ClockBank {__APP_VERSION__}</p>
 
-      {editing === 'target' && (
-        <MinutesSheet
-          title="Ore lavorative giornaliere"
-          note="Vale dalla prossima timbratura d'ingresso. Le giornate già registrate non cambiano."
-          value={settings.targetMinutes}
-          maxHours={16}
-          onSave={(targetMinutes) => updateSettings({ targetMinutes: Math.min(targetMinutes, 960) })}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {editing === 'break' && (
-        <MinutesSheet
-          title="Pausa pranzo"
-          note="Vale dalla prossima timbratura d'ingresso. Le giornate già registrate non cambiano."
-          value={settings.breakMinutes}
-          maxHours={4}
-          onSave={(breakMinutes) => updateSettings({ breakMinutes: Math.min(breakMinutes, 240) })}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {editing === 'initial' && (
-        <MinutesSheet
-          title="Saldo iniziale"
-          note="Ore già accumulate prima di usare l'app. Si sommano al saldo complessivo e al progressivo."
-          value={settings.initialBalance}
-          signed
-          maxHours={999}
-          onSave={(initialBalance) => updateSettings({ initialBalance })}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing === 'schedule' && <ScheduleSheet schedule={settings.schedule} onClose={() => setEditing(null)} />}
+      {editing === 'patron' && <PatronSheet value={settings.patronSaint} onClose={() => setEditing(null)} />}
+      {editing === 'initial' && <InitialBalanceSheet value={settings.initialBalance} onClose={() => setEditing(null)} />}
       {editing === 'undo-restore' && snapshot && (
         <ConfirmSheet
           title="Annullare il ripristino?"
@@ -238,31 +222,22 @@ export function SignedDuration({
   )
 }
 
-function MinutesSheet({
-  title, note, value, signed, maxHours, onSave, onClose,
-}: {
-  title: string
-  note: string
-  value: number
-  signed?: boolean
-  maxHours: number
-  onSave: (minutes: number) => Promise<void>
-  onClose: () => void
-}) {
+function InitialBalanceSheet({ value, onClose }: { value: number; onClose: () => void }) {
   const [draft, setDraft] = useState(value)
-  const Input = signed ? SignedDuration : DurationInput
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title="Saldo iniziale" onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
           // -0 e 0 sono lo stesso saldo.
-          await onSave(draft || 0)
+          await updateSettings({ initialBalance: draft || 0 })
           onClose()
         }}
       >
-        <Input label={title} value={draft} onChange={setDraft} maxHours={maxHours} />
-        <p className="mt-3 px-1 text-sm text-muted">{note}</p>
+        <SignedDuration label="Saldo iniziale" value={draft} onChange={setDraft} maxHours={999} />
+        <p className="mt-3 px-1 text-sm text-muted">
+          Ore già accumulate prima di usare l'app. Si sommano al saldo complessivo e al progressivo.
+        </p>
         <Button type="submit" className="mt-5 w-full">Salva</Button>
       </form>
     </Sheet>

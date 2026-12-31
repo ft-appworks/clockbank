@@ -1,6 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { addMonths, MONTH_NAMES, monthOf, type DateKey, type MonthKey } from '../domain/time'
+import { addMonths, MONTH_NAMES, type DateKey, type MonthKey } from '../domain/time'
 import type { WorkDay } from '../domain/workday'
+
+/** Ultimo mese raggiungibile: quello corrente, o oltre se ci sono assenze programmate. */
+export function lastMonth(days: WorkDay[], today: DateKey): MonthKey {
+  return days.reduce((last, d) => (d.date > last ? d.date : last), today).slice(0, 7)
+}
 
 export function availableYears(days: WorkDay[], today: DateKey): number[] {
   const years = days.map((d) => Number(d.date.slice(0, 4))).concat(Number(today.slice(0, 4)))
@@ -10,11 +15,11 @@ export function availableYears(days: WorkDay[], today: DateKey): number[] {
 
 /** Filtro per mese e anno, con frecce per spostarsi. `yearOnly` nasconde il mese. */
 export function MonthNav({
-  month, years, today, yearOnly, onChange,
+  month, years, last, yearOnly, onChange,
 }: {
   month: MonthKey
   years: number[]
-  today: DateKey
+  last: MonthKey
   yearOnly?: boolean
   onChange: (month: MonthKey) => void
 }) {
@@ -23,7 +28,7 @@ export function MonthNav({
   const previous = addMonths(month, -step)
   const next = addMonths(month, step)
   const inRange = (m: MonthKey) => years.includes(Number(m.slice(0, 4)))
-  const nextDisabled = !inRange(next) || (!yearOnly && next > monthOf(today))
+  const nextDisabled = !inRange(next) || (!yearOnly && next > last)
   const arrow = 'press grid size-12 shrink-0 place-items-center rounded-2xl bg-card text-ink disabled:opacity-35'
   const select = 'min-h-12 w-full appearance-none rounded-2xl bg-card px-3 text-center font-semibold text-ink'
   return (

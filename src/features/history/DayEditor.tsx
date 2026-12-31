@@ -1,12 +1,19 @@
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '../../components/Toast'
-import { Balance, Button, DurationPicker, Field, Sheet } from '../../components/ui'
+import {
+  Balance, Button, DurationInput, DurationPicker, Field, Segmented, Sheet,
+} from '../../components/ui'
 import { deleteDay, PunchError, saveDay, undo } from '../../data/days-repo'
 import { formatDuration } from '../../domain/balance'
-import { addDays, dateKeyOf, formatFullDay, instantTime, type DateKey } from '../../domain/time'
-import { MAX_NOTE, resolveTimes, validateDraft, type DayDraft } from '../../domain/validation'
-import { dayResult, type WorkDay } from '../../domain/workday'
+import { dayDefaults } from '../../domain/schedule'
+import {
+  addDays, dateKeyOf, formatFullDay, instantTime, isDateKey, type DateKey,
+} from '../../domain/time'
+import {
+  excludesTimes, MAX_NOTE, resolveTimes, validateDraft, type DayDraft,
+} from '../../domain/validation'
+import { ABSENCES, dayResult, type AbsenceKind, type WorkDay } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
 
 export type EditorTarget = { day: WorkDay } | { newDate: DateKey }
@@ -36,14 +43,14 @@ function EditorForm({
           outTime: original.clockOut ? instantTime(original.clockOut) : '',
           breakMinutes: original.breakMinutes,
           targetMinutes: original.targetMinutes,
+          absence: original.absence,
           note: original.note,
         }
       : {
           date: 'newDate' in target ? target.newDate : '',
           inTime: '',
           outTime: '',
-          breakMinutes: settings.breakMinutes,
-          targetMinutes: settings.targetMinutes,
+          ...dayDefaults('newDate' in target ? target.newDate : dateKeyOf(Date.now()), settings),
           note: '',
         },
   )
@@ -53,10 +60,24 @@ function EditorForm({
   const [failure, setFailure] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const [touched, setTouched] = useState(Boolean(original))
+
   const change = (patch: Partial<DayDraft>) => {
     setFailure(null)
+    if ('breakMinutes' in patch || 'targetMinutes' in patch || 'absence' in patch) setTouched(true)
     setDraft((d) => ({ ...d, ...patch }))
   }
+  /** Finché non tocchi pausa, ore o tipo, una giornata nuova segue l'orario della data scelta. */
+  const changeDate = (date: string) => {
+    if (touched || !isDateKey(date)) return change({ date })
+    const defaults = dayDefaults(date, settings)
+    setFailure(null)
+    setCustomBreak(!BREAK_PRESETS.includes(defaults.breakMinutes))
+    setCustomTarget(!TARGET_PRESETS.includes(defaults.targetMinutes))
+    setDraft((d) => ({ ...d, date, ...defaults }))
+  }
+  const { absence } = draft
+  const allDayOff = excludesTimes(absence)
 
   const others = days.filter((d) => d.date !== original?.date)
   const existing = others.find((d) => d.date === draft.date)
@@ -66,7 +87,7 @@ function EditorForm({
   const result =
     problem || 'error' in times
       ? null
-      : dayResult({ ...draft, ...times, createdAt: '', updatedAt: '', deletedAt: null })
+      : dayResult({ ...draft, ...times, plannedEarlyMinutes: null, createdAt: '', updatedAt: '', deletedAt: null })
 
   const save = async () => {
     setAttempted(true)
@@ -107,9 +128,9 @@ function EditorForm({
           <input
             type="date"
             className="field"
-            max={dateKeyOf(Date.now())}
+            max={absence ? undefined : dateKeyOf(Date.now())}
             value={draft.date}
-            onChange={(e) => change({ date: e.target.value })}
+            onChange={(e) => changeDate(e.target.value)}
           />
         </Field>
 
@@ -124,6 +145,41 @@ function EditorForm({
           </div>
         )}
 
+        <Field label="Tipo di giornata">
+          <select
+            className="field"
+            value={absence?.kind ?? 'lavoro'}
+            onChange={(e) => {
+              const kind = e.target.value as AbsenceKind | 'lavoro'
+              change({ absence: kind === 'lavoro' ? null : { kind, minutes: null } })
+            }}
+          >
+            <option value="lavoro">Lavoro</option>
+            {(Object.keys(ABSENCES) as AbsenceKind[]).map((kind) => (
+              <option key={kind} value={kind}>{ABSENCES[kind].label}</option>
+            ))}
+          </select>
+        </Field>
+
+        {absence && ABSENCES[absence.kind].hourly && (
+          <div className="grid gap-2">
+            <Segmented
+              label="Durata dell'assenza"
+              value={absence.minutes === null ? 'day' : 'hours'}
+              onChange={(v) => change({ absence: { ...absence, minutes: v === 'day' ? null : 120 } })}
+              options={[{ value: 'day', label: 'Giornata intera' }, { value: 'hours', label: 'A ore' }]}
+            />
+            {absence.minutes !== null && (
+              <DurationInput
+                label={`Ore di ${ABSENCES[absence.kind].label.toLowerCase()}`}
+                value={absence.minutes}
+                onChange={(minutes) => change({ absence: { ...absence, minutes } })}
+              />
+            )}
+          </div>
+        )}
+
+        {!allDayOff && (<>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Ingresso">
             <input type="time" className="field" value={draft.inTime} onChange={(e) => change({ inTime: e.target.value })} />
@@ -146,7 +202,9 @@ function EditorForm({
             maxHours={4}
           />
         </div>
+        </>)}
 
+        {absence?.kind !== 'festivita' && (
         <div>
           <p className="mb-1.5 text-sm font-medium text-muted">Ore dovute</p>
           <DurationPicker
@@ -158,8 +216,11 @@ function EditorForm({
             onCustom={setCustomTarget}
             onChange={(targetMinutes) => change({ targetMinutes })}
           />
-          <p className="mt-1.5 text-sm text-muted">4h per mezza giornata, 0 se tutto il lavoro è straordinario.</p>
+          {!absence && (
+            <p className="mt-1.5 text-sm text-muted">4h per mezza giornata, 0 se tutto il lavoro è straordinario.</p>
+          )}
         </div>
+        )}
 
         <Field label="Note">
           <textarea
@@ -174,7 +235,11 @@ function EditorForm({
         <div aria-live="polite">
           {result ? (
             <div className="flex items-center justify-between rounded-2xl bg-field px-4 py-3">
-              <span>Lavorato <strong>{formatDuration(result.worked)}</strong></span>
+              {allDayOff ? (
+                <span>{result.balance ? 'Dalla banca ore' : 'La banca ore non cambia'}</span>
+              ) : (
+                <span>Lavorato <strong>{formatDuration(result.worked)}</strong></span>
+              )}
               <Balance minutes={result.balance} short className="text-lg" />
             </div>
           ) : problem && attempted ? (
@@ -182,7 +247,7 @@ function EditorForm({
           ) : (
             !problem && (
               <p className="rounded-2xl bg-field px-4 py-3 text-muted">
-                Con un solo orario la giornata resta incompleta e non conta nel saldo.
+                Finché mancano gli orari la giornata non conta nel saldo.
               </p>
             )
           )}

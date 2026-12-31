@@ -8,9 +8,11 @@ export const toneOf = (minutes: number) =>
   minutes > 0 ? 'text-pos' : minutes < 0 ? 'text-neg' : 'text-muted'
 
 /** Verde, rosso o neutro; il segno rende il saldo leggibile anche senza colore. */
-export function Balance({ minutes, short, className }: { minutes: number; short?: boolean; className?: string }) {
+export function Balance({
+  minutes, short, plain, className,
+}: { minutes: number; short?: boolean; plain?: boolean; className?: string }) {
   return (
-    <span className={cx('whitespace-nowrap font-semibold', toneOf(minutes), className)}>
+    <span className={cx('whitespace-nowrap font-semibold', !plain && toneOf(minutes), className)}>
       {(short ? formatBalanceShort : formatBalance)(minutes)}
     </span>
   )

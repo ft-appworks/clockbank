@@ -14,9 +14,10 @@ Funziona senza internet, si installa sulla schermata Home e salva i dati **solo 
 ## Come si calcola
 
 ```
-uscita prevista = ingresso + ore dovute + pausa
-lavorato        = uscita - ingresso - pausa        (mai sotto zero)
-saldo giornata  = lavorato - ore dovute
+ore da fare     = ore dovute - ferie, permesso o malattia     (festivi: 0)
+uscita prevista = ingresso + ore da fare + pausa
+lavorato        = uscita - ingresso - pausa                   (mai sotto zero)
+saldo giornata  = lavorato - ore da fare                      (recupero: 0 - ore dovute)
 saldo totale    = saldo iniziale + somma delle giornate completate
 ```
 
@@ -24,8 +25,12 @@ saldo totale    = saldo iniziale + somma delle giornate completate
 - Una giornata in corso o incompleta non entra in nessun saldo.
 - Un turno oltre la mezzanotte appartiene al giorno di ingresso. L'ora è sempre quella di Roma.
 - Dopo 16 ore senza uscita la giornata è considerata incompleta.
-- Ogni giornata conserva la propria pausa e le proprie ore dovute: cambiare le impostazioni non tocca
-  lo storico. Per sabati e permessi si modificano le "Ore dovute" della singola giornata.
+- Ogni giornata conserva la propria pausa e le proprie ore dovute: cambiare l'orario settimanale non
+  tocca lo storico. Sabato e domenica partono da 0 ore dovute: se lavori, è tutto straordinario.
+- Ferie, permessi e malattia non cambiano il saldo. Il **recupero ore** scala le ore dovute dalla banca
+  ore. Le assenze future contano solo quando arriva il giorno.
+- I festivi nazionali sono calcolati sul telefono; il patrono si imposta a mano.
+- "Tieni in Home" fissa un'uscita anticipata solo sullo schermo: il saldo dipende dalla timbratura.
 - I saldi non vengono salvati ma ricalcolati, quindi una correzione aggiorna tutto.
 
 ## Dati e backup
@@ -45,6 +50,8 @@ Da fare su iPhone e su Android, perché questi punti dipendono dal telefono:
 6. *Esporta per Excel*: colonne e accenti sono corretti.
 7. In *Storico → Aggiungi* gli orari sono in formato 24 ore (segue le impostazioni del telefono).
 8. Con l'app aperta all'orario di uscita compare l'avviso.
+9. Il cielo della Home si raccorda bene con la barra di stato in alto. Altrimenti: *Impostazioni →
+   Sfondo → Semplice*.
 
 Alla fine elimina le giornate di prova dallo Storico.
 

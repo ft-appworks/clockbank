@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useToast } from '../../components/Toast'
 import { instantMs, instantTime } from '../../domain/time'
-import { dayStatus, expectedExit } from '../../domain/workday'
+import { dayStatus, dueMinutes, targetExit } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
 
 /** Se il telefono ha sospeso l'app, un avviso arrivato troppo tardi non serve più. */
@@ -12,7 +12,7 @@ export function ExitAlert() {
   const { days, settings } = useData()
   const toast = useToast()
   const running = days.find((d) => dayStatus(d, Date.now()) === 'running')
-  const exit = settings.exitAlert && running ? expectedExit(running) : null
+  const exit = settings.exitAlert && running && dueMinutes(running) > 0 ? targetExit(running) : null
 
   useEffect(() => {
     if (!exit) return

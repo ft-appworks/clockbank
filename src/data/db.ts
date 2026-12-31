@@ -1,14 +1,20 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { MonthDay } from '../domain/holidays'
+import { defaultSchedule, type WeekSchedule } from '../domain/schedule'
 import type { WorkDay } from '../domain/workday'
+import { upgradeDay, upgradeSettings, type SettingsV1, type WorkDayV1 } from './migrate'
 
 export type Theme = 'auto' | 'light' | 'dark'
+export type Background = 'sky' | 'plain'
 
 export interface Settings {
   id: 'main'
-  targetMinutes: number
-  breakMinutes: number
+  schedule: WeekSchedule
+  /** Festa del patrono, "06-29". */
+  patronSaint: MonthDay | null
   initialBalance: number
   theme: Theme
+  background: Background
   exitAlert: boolean
   lastBackupAt: string | null
   onboarded: boolean
@@ -18,10 +24,11 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main',
-  targetMinutes: 480,
-  breakMinutes: 45,
+  schedule: defaultSchedule(480, 45),
+  patronSaint: null,
   initialBalance: 0,
   theme: 'auto',
+  background: 'sky',
   exitAlert: true,
   lastBackupAt: null,
   onboarded: false,
@@ -43,6 +50,23 @@ export class ClockBankDb extends Dexie {
   constructor(name = 'clockbank-db') {
     super(name)
     this.version(1).stores({ days: 'date', settings: 'id', snapshots: 'id' })
+    this.version(2).upgrade(async (tx) => {
+      await tx.table('days').toCollection().modify((day: WorkDayV1, ref) => {
+        ref.value = upgradeDay(day)
+      })
+      await tx.table('settings').toCollection().modify((settings: SettingsV1, ref) => {
+        ref.value = upgradeSettings(settings)
+      })
+      await tx.table('snapshots').toCollection().modify(
+        (snapshot: { settings: SettingsV1; days: WorkDayV1[] }, ref) => {
+          ref.value = {
+            ...snapshot,
+            settings: upgradeSettings(snapshot.settings),
+            days: snapshot.days.map(upgradeDay),
+          }
+        },
+      )
+    })
   }
 }
 

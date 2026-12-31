@@ -125,7 +125,7 @@ test('uscita dimenticata: non altera il saldo e si completa dalla Home', async (
 
 test('ingresso dimenticato: registra solo l’uscita e completa dopo', async ({ page }) => {
   await openApp(page, rome(DAY, '17:15'))
-  await button(page, "Hai dimenticato l'ingresso?").click()
+  await button(page, 'Ingresso dimenticato?').click()
   await button(page, "Registra solo l'uscita adesso").click()
   await expect(page.getByTestId('status')).toHaveText('Da completare')
   await expect(total(page)).toHaveText('0h 00min')
@@ -242,19 +242,117 @@ test('statistiche: valori, calendario e grafico', async ({ page }) => {
   await expect(page.getByLabel('Note')).toHaveValue('Visita medica nel pomeriggio')
 })
 
-test('cambiare le impostazioni preserva lo storico', async ({ page }) => {
+test('orario settimanale: vale da ora in poi e preserva lo storico', async ({ page }) => {
   await openApp(page, rome(DAY, '08:00'), {
     days: [{ date: '2027-01-13', in: '08:15', out: '17:15' }], route: 'impostazioni',
   })
-  await button(page, /Ore lavorative giornaliere/).click()
-  await page.getByLabel('Ore lavorative giornaliere, ore').fill('7')
-  await page.getByLabel('Ore lavorative giornaliere, minuti').fill('12')
+  await expect(button(page, /Orario settimanale/)).toContainText('Lun-ven: 8h 00min, pausa 45 min')
+  await button(page, /Orario settimanale/).click()
+  await page.getByRole('group', { name: 'Giorno' }).getByRole('button', { name: 'Giovedì' }).click()
+  await page.getByLabel('Ore dovute, ore').fill('7')
+  await page.getByLabel('Ore dovute, minuti').fill('12')
   await button(page, 'Salva').click()
-  await expect(button(page, /Ore lavorative giornaliere/)).toContainText('7h 12min')
+  await expect(button(page, /Orario settimanale/)).toContainText('Diverso nei giorni')
   await goTo(page, 'Home')
   await expect(total(page)).toHaveText('+0h 15min')
   await button(page, 'Timbra entrata').click()
   await expect(page.getByTestId('hero-time')).toHaveText('15:57')
+})
+
+test("uscita anticipata fissata in Home, poi tolta", async ({ page }) => {
+  await openApp(page, rome(DAY, '10:00'), {
+    days: [{ date: DAY, in: '08:15' }], settings: { initialBalance: 90 },
+  })
+  await button(page, 'Esci prima').click()
+  await button(page, 'Tieni in Home').click()
+  await expect(page.getByTestId('hero-time')).toHaveText('16:30')
+  await expect(page.getByText('ordinaria 17:00')).toBeVisible()
+  await expect(total(page)).toHaveText('+1h 30min')
+  await page.reload()
+  await expect(page.getByTestId('hero-time')).toHaveText('16:30')
+  await button(page, 'Calendario').click()
+  await expect(page.getByRole('dialog')).toContainText('Promemoria per le 16:30')
+  await button(page, 'Chiudi').click()
+  await button(page, 'Torna alle 17:00').click()
+  await expect(page.getByTestId('hero-time')).toHaveText('17:00')
+  await button(page, 'Esci prima').click()
+  await button(page, 'Tieni in Home').click()
+  await jumpTo(page, rome(DAY, '16:32', 5))
+  await expect(page.getByText('Puoi uscire', { exact: true })).toBeVisible()
+  await button(page, 'Timbra uscita').click()
+  await expect(total(page)).toHaveText('+1h 02min')
+})
+
+test('periodo di ferie: salta festivi e fine settimana, si annulla in blocco', async ({ page }) => {
+  await openApp(page, rome('2026-12-31', '10:00'), { route: 'storico' })
+  await button(page, 'Assenza').click()
+  await page.getByLabel('Dal').fill('2027-01-04')
+  await page.getByLabel('Al', { exact: true }).fill('2027-01-10')
+  await button(page, 'Segna ferie').click()
+  await expect(page.getByText('Ferie: 4 giorni segnati. Saltati: 1 festivo, 2 senza ore dovute')).toBeVisible()
+  await button(page, 'Mese successivo').click()
+  await expect(page.getByTestId('day-2027-01-04')).toContainText('In programma')
+  await expect(page.getByTestId('day-2027-01-06')).toHaveCount(0)
+  await button(page, 'Annulla').click()
+  await expect(page.getByTestId('day-2027-01-04')).toHaveCount(0)
+})
+
+test('recupero ore: scala la banca ore solo quando arriva il giorno', async ({ page }) => {
+  const recupero = { kind: 'recupero', minutes: null } as const
+  await openApp(page, rome(DAY, '23:59', 30), {
+    days: [{ date: '2027-01-15', absence: recupero }], settings: { initialBalance: 600 },
+  })
+  await expect(total(page)).toHaveText('+10h 00min')
+  await jumpTo(page, rome('2027-01-15', '08:00'))
+  await expect(page.getByTestId('hero-time')).toHaveText('Recupero ore')
+  await expect(page.getByText('8h 00min scalate dalla banca ore')).toBeVisible()
+  await expect(total(page)).toHaveText('+2h 00min')
+})
+
+test('timbrare in un giorno di ferie chiede conferma', async ({ page }) => {
+  await openApp(page, rome(DAY, '08:15'), { days: [{ date: DAY, absence: { kind: 'ferie', minutes: null } }] })
+  await expect(page.getByTestId('hero-time')).toHaveText('Ferie')
+  await button(page, 'Timbra entrata').click()
+  await expect(page.getByRole('dialog')).toContainText('Oggi è segnato come ferie')
+  await page.getByRole('dialog').getByRole('button', { name: 'Timbra entrata' }).click()
+  await expect(page.getByTestId('hero-time')).toHaveText('17:00')
+})
+
+test('giorno festivo: tutto il lavoro è straordinario', async ({ page }) => {
+  await openApp(page, rome('2027-01-06', '09:00'))
+  await expect(page.getByTestId('hero-time')).toHaveText('Epifania')
+  await button(page, 'Timbra entrata').click()
+  await expect(page.getByText('Straordinario di oggi')).toBeVisible()
+  await jumpTo(page, rome('2027-01-06', '13:00', 5))
+  await expect(page.getByTestId('hero-time')).toHaveText('+4h 00min')
+  await button(page, 'Timbra uscita').click()
+  await expect(total(page)).toHaveText('+4h 00min')
+})
+
+test('permesso a ore dallo storico: anticipa l’uscita di oggi', async ({ page }) => {
+  await openApp(page, rome(DAY, '08:00'), { route: 'storico' })
+  await button(page, 'Assenza').click()
+  await button(page, 'Permesso').click()
+  await button(page, 'A ore').click()
+  await button(page, 'Segna permesso').click()
+  await expect(page.getByTestId(`day-${DAY}`)).toContainText('Permesso 2h 00min')
+  await goTo(page, 'Home')
+  await jumpTo(page, rome(DAY, '08:15'))
+  await button(page, 'Timbra entrata').click()
+  await expect(page.getByTestId('hero-time')).toHaveText('15:00')
+})
+
+test('sfondo semplice e santo patrono', async ({ page }) => {
+  await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
+  await button(page, 'Semplice').click()
+  await button(page, /Santo patrono/).click()
+  await page.getByLabel('Giorno').selectOption('14')
+  await page.getByLabel('Mese').selectOption('1')
+  await button(page, 'Salva').click()
+  await expect(button(page, /Santo patrono/)).toContainText('14 gennaio')
+  await goTo(page, 'Home')
+  await expect(page.getByTestId('hero-time')).toHaveText('Santo patrono')
+  await expect(page.locator('[data-sky]')).toHaveCount(0)
 })
 
 test('backup, cancellazione e ripristino', async ({ page }) => {
@@ -294,7 +392,7 @@ test('backup, cancellazione e ripristino', async ({ page }) => {
 test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page }, info) => {
   const at = new Date(rome(DAY, '08:00')).toISOString()
   const backup = {
-    app: 'clockbank', version: 1, exportedAt: at,
+    app: 'clockbank', version: 1, exportedAt: at, // formato della versione 1.0
     settings: { targetMinutes: 456, breakMinutes: 30, initialBalance: 90, theme: 'auto', exitAlert: true },
     days: [{
       date: '2027-01-13', clockIn: '2027-01-13T07:15Z', clockOut: '2027-01-13T15:21Z', breakMinutes: 30,
@@ -347,7 +445,11 @@ test('Home visibile senza scorrere, anche con un avviso', async ({ page }, info)
     ['08:00', []],
     ['08:00', [pending]],
     ['14:00', [pending, { date: DAY, in: '08:15' }]],
+    ['14:00', [pending, { date: DAY, in: '08:15', early: 30 }]],
+    ['16:40', [pending, { date: DAY, in: '08:15', early: 30 }]],
     ['17:30', [pending, { date: DAY, in: '08:15' }]],
+    ['08:00', [pending, { date: DAY, absence: { kind: 'recupero', minutes: null } }]],
+    ['09:00', [pending, { date: DAY, in: '08:00', targetMinutes: 0, breakMinutes: 0 }]],
     ['18:00', [pending, { date: DAY, in: '08:15', out: '17:15' }]],
   ]
   for (const [time, days] of cases) {
@@ -372,6 +474,13 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await scan()).toEqual([])
         if (route === 'storico') {
           await page.getByTestId('day-2027-01-05').click()
+          expect(await scan()).toEqual([])
+          await button(page, 'Chiudi').click()
+          await button(page, 'Assenza').click()
+          expect(await scan()).toEqual([])
+        }
+        if (route === 'impostazioni') {
+          await button(page, /Orario settimanale/).click()
           expect(await scan()).toEqual([])
         }
       })

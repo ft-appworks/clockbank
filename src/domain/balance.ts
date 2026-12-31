@@ -1,8 +1,9 @@
+import type { DateKey } from './time'
 import { dayResult, type DayResult, type WorkDay } from './workday'
 
 export interface LedgerRow {
   day: WorkDay
-  /** null se la giornata è in corso o incompleta. */
+  /** null se la giornata è in corso, incompleta o non ancora arrivata. */
   result: DayResult | null
   /** Saldo della banca ore al termine di questa giornata. */
   running: number
@@ -11,14 +12,19 @@ export interface LedgerRow {
 /**
  * Registro completo in ordine di data. I saldi si ricavano sempre da qui e non
  * vengono mai salvati, quindi modificare una giornata aggiorna tutte le successive.
+ * Le assenze programmate dopo `today` compaiono ma non contano ancora.
  */
-export function buildLedger(days: WorkDay[], initialBalance: number): LedgerRow[] {
+export function buildLedger(
+  days: WorkDay[],
+  initialBalance: number,
+  today: DateKey = '9999-12-31',
+): LedgerRow[] {
   let running = initialBalance
   return [...days]
     .filter((d) => !d.deletedAt)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((day) => {
-      const result = dayResult(day)
+      const result = day.date > today ? null : dayResult(day)
       running += result?.balance ?? 0
       return { day, result, running }
     })

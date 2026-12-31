@@ -1,16 +1,19 @@
-import { CircleAlert } from 'lucide-react'
+import { CalendarOff, CircleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import { availableYears, MonthNav } from '../../components/MonthNav'
-import { Balance, Card, cx, PageTitle, Section, Segmented } from '../../components/ui'
+import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
+import { Balance, Button, Card, cx, PageTitle, Section, Segmented } from '../../components/ui'
 import { formatBalance, formatBalanceTiny, formatDuration, type LedgerRow } from '../../domain/balance'
-import { rowsBetween, summarize, trend } from '../../domain/stats'
+import type { MonthDay } from '../../domain/holidays'
+import { holidayName } from '../../domain/holidays'
+import { absenceTotals, rowsBetween, summarize, trend, type AbsenceTotal } from '../../domain/stats'
 import {
   addDays, formatDayMonth, formatLongDay, monthDays, monthOf, monthRange, weekdayIndex, weekStart,
   type DateKey, type MonthKey,
 } from '../../domain/time'
-import { dayStatus } from '../../domain/workday'
+import { ABSENCES, dayStatus, isAbsent, type AbsenceKind } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
 import { useToday } from '../../hooks/useNow'
+import { AbsenceSheet } from '../history/AbsenceSheet'
 import { DayEditor, type EditorTarget } from '../history/DayEditor'
 import { TrendChart } from './TrendChart'
 
@@ -23,6 +26,9 @@ export function StatsPage() {
   const [month, setMonth] = useState<MonthKey>(() => monthOf(today))
   const [range, setRange] = useState<Range>('90')
   const [editing, setEditing] = useState<EditorTarget | null>(null)
+  const [absenceFrom, setAbsenceFrom] = useState<DateKey | null>(null)
+  const year = month.slice(0, 4)
+  const absences = Object.entries(absenceTotals(days, year, today)) as [AbsenceKind, AbsenceTotal][]
 
   const monday = weekStart(today)
   const week = summarize(rowsBetween(ledger, monday, addDays(monday, 6)))
@@ -53,7 +59,7 @@ export function StatsPage() {
       </div>
 
       <Section title="Mese">
-        <MonthNav month={month} years={availableYears(days, today)} today={today} onChange={setMonth} />
+        <MonthNav month={month} years={availableYears(days, today)} last={lastMonth(days, today)} onChange={setMonth} />
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Tile label="Ore lavorate" value={formatDuration(s.worked)} />
           <Tile label="Giorni lavorati" value={s.days} />
@@ -66,11 +72,31 @@ export function StatsPage() {
           month={month}
           today={today}
           rows={monthRows}
+          patronSaint={settings.patronSaint}
           onOpen={(date) => {
             const row = monthRows.find((r) => r.day.date === date)
-            setEditing(row ? { day: row.day } : { newDate: date })
+            if (row) setEditing({ day: row.day })
+            else if (date > today) setAbsenceFrom(date)
+            else setEditing({ newDate: date })
           }}
         />
+      </Section>
+
+      <Section title={`Assenze del ${year}`}>
+        {absences.length > 0 && (
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            {absences.map(([kind, total]) => (
+              <Card key={kind} className="px-5 py-3.5">
+                <p className="text-sm text-muted">{ABSENCES[kind].label}</p>
+                <p className="mt-0.5 text-xl font-semibold tracking-tight">{absenceText(total)}</p>
+                {total.planned > 0 && <p className="text-sm text-muted">{total.planned} in programma</p>}
+              </Card>
+            ))}
+          </div>
+        )}
+        <Button tone="soft" className="w-full" onClick={() => setAbsenceFrom(today)}>
+          <CalendarOff size={18} aria-hidden /> Segna assenza
+        </Button>
       </Section>
 
       <Section title="Andamento della banca ore">
@@ -88,9 +114,19 @@ export function StatsPage() {
           )}
         </Card>
       </Section>
+      {absenceFrom && <AbsenceSheet from={absenceFrom} onClose={() => setAbsenceFrom(null)} />}
       {editing && <DayEditor target={editing} onClose={() => setEditing(null)} />}
     </div>
   )
+}
+
+/** "3 giorni", "6h 00min" oppure entrambi. */
+function absenceText({ days, minutes }: AbsenceTotal): string {
+  const parts = [
+    days > 0 && `${days} ${days === 1 ? 'giorno' : 'giorni'}`,
+    minutes > 0 && formatDuration(minutes),
+  ].filter(Boolean)
+  return parts.join(' e ') || '0 giorni'
 }
 
 function Tile({ label, value }: { label: string; value: ReactNode }) {
@@ -102,9 +138,48 @@ function Tile({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
+interface Cell {
+  tone: string
+  text: ReactNode
+  spoken: string
+}
+
+function cellOf(date: DateKey, row: LedgerRow | undefined, patronSaint: MonthDay | null): Cell {
+  if (!row) {
+    const holiday = holidayName(date, patronSaint)
+    return holiday
+      ? { tone: 'text-absence', text: '★', spoken: holiday }
+      : { tone: 'text-muted', text: '', spoken: 'nessuna timbratura' }
+  }
+  const { day, result } = row
+  const status = dayStatus(day, Date.now())
+  if (isAbsent(day) || status === 'planned') {
+    const { label, letter } = ABSENCES[day.absence!.kind]
+    return { tone: 'bg-absence-soft text-absence', text: letter, spoken: label.toLowerCase() }
+  }
+  if (!result) {
+    return status === 'running'
+      ? { tone: 'bg-primary-soft text-primary', text: '…', spoken: 'in corso' }
+      : { tone: 'bg-warn-soft text-warn', text: <CircleAlert size={13} aria-hidden />, spoken: 'incompleta' }
+  }
+  const { balance } = result
+  if (balance === 0) return { tone: 'bg-field text-muted', text: '0', spoken: 'in pari' }
+  return {
+    tone: balance > 0 ? 'bg-pos-soft text-pos' : 'bg-neg-soft text-neg',
+    text: formatBalanceTiny(balance),
+    spoken: formatBalance(balance),
+  }
+}
+
 function Calendar({
-  month, today, rows, onOpen,
-}: { month: MonthKey; today: DateKey; rows: LedgerRow[]; onOpen: (date: DateKey) => void }) {
+  month, today, rows, patronSaint, onOpen,
+}: {
+  month: MonthKey
+  today: DateKey
+  rows: LedgerRow[]
+  patronSaint: MonthDay | null
+  onOpen: (date: DateKey) => void
+}) {
   const byDate = new Map(rows.map((r) => [r.day.date, r]))
   const dates = monthDays(month)
   return (
@@ -116,28 +191,14 @@ function Calendar({
         {Array.from({ length: weekdayIndex(dates[0]!) }, (_, i) => <span key={`empty-${i}`} />)}
         {dates.map((date) => {
           const row = byDate.get(date)
-          const balance = row?.result?.balance
-          const running = row && !row.result && dayStatus(row.day, Date.now()) === 'running'
-          const [tone, text, spoken] =
-            balance === undefined
-              ? !row
-                ? ['text-muted', '', 'nessuna timbratura']
-                : running
-                  ? ['bg-primary-soft text-primary', '…', 'in corso']
-                  : ['bg-warn-soft text-warn', <CircleAlert key="i" size={13} aria-hidden />, 'incompleta']
-              : balance > 0
-                ? ['bg-pos-soft text-pos', formatBalanceTiny(balance), formatBalance(balance)]
-                : balance < 0
-                  ? ['bg-neg-soft text-neg', formatBalanceTiny(balance), formatBalance(balance)]
-                  : ['bg-field text-muted', '0', 'in pari']
+          const { tone, text, spoken } = cellOf(date, row, patronSaint)
           return (
             <button
               key={date}
               type="button"
-              disabled={date > today}
               onClick={() => onOpen(date)}
               className={cx(
-                'press flex h-13 flex-col items-center justify-center rounded-xl disabled:opacity-40',
+                'press flex h-13 flex-col items-center justify-center rounded-xl',
                 tone,
                 date === today && 'ring-2 ring-primary ring-inset',
               )}
@@ -151,7 +212,8 @@ function Calendar({
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-muted">
         {([
-          ['bg-pos', 'Positivo'], ['bg-neg', 'Negativo'], ['bg-muted', 'In pari'], ['bg-warn', 'Incompleta'],
+          ['bg-pos', 'Positivo'], ['bg-neg', 'Negativo'], ['bg-muted', 'In pari'],
+          ['bg-warn', 'Incompleta'], ['bg-absence', 'Assenza o festa'],
         ] as const).map(([color, label]) => (
           <li key={label} className="flex items-center gap-1.5">
             <span className={cx('size-2.5 rounded-full', color)} aria-hidden /> {label}

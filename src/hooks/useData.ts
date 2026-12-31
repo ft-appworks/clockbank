@@ -5,6 +5,7 @@ import type { Settings } from '../data/db'
 import { getSettings } from '../data/settings-repo'
 import { buildLedger, totalBalance, type LedgerRow } from '../domain/balance'
 import type { WorkDay } from '../domain/workday'
+import { useToday } from './useNow'
 
 export interface AppData {
   days: WorkDay[]
@@ -17,11 +18,12 @@ export interface AppData {
 export function useLoadData(): AppData | undefined {
   const days = useLiveQuery(() => activeDays())
   const settings = useLiveQuery(() => getSettings())
+  const today = useToday()
   return useMemo(() => {
     if (!days || !settings) return undefined
-    const ledger = buildLedger(days, settings.initialBalance)
+    const ledger = buildLedger(days, settings.initialBalance, today)
     return { days, settings, ledger, total: totalBalance(ledger, settings.initialBalance) }
-  }, [days, settings])
+  }, [days, settings, today])
 }
 
 export const DataContext = createContext<AppData | null>(null)

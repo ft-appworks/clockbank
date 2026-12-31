@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button, Card, DurationInput } from '../../components/ui'
 import { updateSettings } from '../../data/settings-repo'
+import { defaultSchedule } from '../../domain/schedule'
+import { LIMITS } from '../../domain/validation'
 import { isIos, isStandalone, useInstall } from '../../hooks/useInstall'
 import { useData } from '../../hooks/useData'
 import { useRestorePicker } from '../settings/RestoreSheet'
@@ -10,8 +12,8 @@ export function Onboarding() {
   const { settings } = useData()
   const { canPrompt, install } = useInstall()
   const [skipInstall, setSkipInstall] = useState(false)
-  const [target, setTarget] = useState(settings.targetMinutes)
-  const [pause, setPause] = useState(settings.breakMinutes)
+  const [target, setTarget] = useState(settings.schedule[0]!.targetMinutes)
+  const [pause, setPause] = useState(settings.schedule[0]!.breakMinutes)
   const [initial, setInitial] = useState(settings.initialBalance)
   const restore = useRestorePicker()
 
@@ -27,15 +29,14 @@ export function Onboarding() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 px-5 py-8">
-      <Header text="Controlla questi valori: potrai cambiarli quando vuoi dalle Impostazioni." />
+      <Header text="Controlla questi valori. Dalle Impostazioni potrai cambiarli, anche giorno per giorno." />
       <form
         className="grid gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           void navigator.storage?.persist?.()
           void updateSettings({
-            targetMinutes: Math.min(target, 960),
-            breakMinutes: Math.min(pause, 240),
+            schedule: defaultSchedule(Math.min(target, LIMITS.target), Math.min(pause, LIMITS.break)),
             initialBalance: initial || 0,
             onboarded: true,
           })
@@ -43,7 +44,7 @@ export function Onboarding() {
       >
         <Card className="grid gap-5 p-5">
           <div>
-            <h2 className="mb-1.5 text-sm font-medium text-muted">Ore di lavoro al giorno</h2>
+            <h2 className="mb-1.5 text-sm font-medium text-muted">Ore di lavoro, da lunedì a venerdì</h2>
             <DurationInput label="Ore di lavoro al giorno" value={target} onChange={setTarget} />
           </div>
           <div>
