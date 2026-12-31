@@ -74,7 +74,7 @@ export function AbsenceSheet({ from: initial, onClose }: { from: DateKey; onClos
             </Chip>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 min-[350px]:grid-cols-2">
           <Field label={t.absence.from}>
             <input
               type="date" className="field" value={from} required

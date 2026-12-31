@@ -149,9 +149,9 @@ function absenceText({ days, minutes }: AbsenceTotal): string {
 
 function Tile({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <Card className="px-5 py-3.5">
+    <Card className="px-5 py-3.5 max-[349px]:px-3.5">
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-0.5 text-xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-0.5 text-xl font-semibold tracking-tight max-[349px]:text-lg">{value}</p>
     </Card>
   )
 }

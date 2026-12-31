@@ -103,21 +103,30 @@
   textarea {
     font-size: 16px;
   }
-  input[type='number'] {
-    appearance: textfield;
-  }
-  input::-webkit-outer-spin-button,
-  input::-webkit-inner-spin-button {
-    appearance: none;
+  /* Su iPhone il valore è centrato e, se il campo è vuoto, non occupa altezza. */
+  input::-webkit-date-and-time-value {
+    min-height: 1.5em;
     margin: 0;
+    text-align: left;
+  }
+  /* La freccia sostituisce quella nativa, tolta da `appearance: none`. */
+  select.field {
+    padding-right: 2.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23808093' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 1rem center;
+    background-repeat: no-repeat;
   }
 }
 
 /* Telefoni piccoli: la Home resta visibile senza scorrere. */
 @custom-variant short (@media (max-height: 700px));
 
+/*
+ * Senza `appearance: none` l'iPhone impone ai campi data e ora una larghezza e un'altezza proprie,
+ * ignorando quelle assegnate: due campi affiancati si sovrappongono ed escono dallo schermo.
+ */
 @utility field {
-  @apply min-h-12 w-full rounded-2xl border border-transparent bg-field px-4 text-ink;
+  @apply box-border min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-transparent bg-field px-4 text-ink;
 }
 
 @utility press {

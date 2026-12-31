@@ -77,3 +77,33 @@ export const SAMPLE: SeedDay[] = [
   { date: '2027-01-12', in: '08:00', out: '16:20' },
   { date: '2027-01-13', in: '08:15', out: '17:05' },
 ]
+
+/**
+ * Imita la regola dell'iPhone: un campo data o ora con aspetto nativo riceve larghezza e altezza
+ * proprie, qualunque sia lo stile assegnato. Restituisce quanti campi la subiscono.
+ */
+export const forceIphoneFields = (page: Page) =>
+  page.evaluate(() => {
+    const native = [...document.querySelectorAll<HTMLInputElement>('input[type=date], input[type=time]')]
+      .filter((input) => getComputedStyle(input).appearance !== 'none')
+    for (const input of native) {
+      Object.assign(input.style, {
+        width: input.type === 'date' ? '178px' : '110px', boxSizing: 'content-box', minHeight: '0', height: '31px',
+      })
+    }
+    return native.length
+  })
+
+/** Testi e comandi che escono dal pannello aperto, o dallo schermo se non ce n'è uno. */
+export const overflowing = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('dialog') ?? document.querySelector('main')!
+    const { left, right } = root.getBoundingClientRect()
+    return [...root.querySelectorAll<HTMLElement>('input, select, textarea, button, p, h1, h2, li, a, dd')]
+      .filter((e) => !e.closest('.sr-only') && e.getBoundingClientRect().width > 0)
+      .filter((e) => {
+        const box = e.getBoundingClientRect()
+        return box.left < left || box.right > Math.min(right, innerWidth) + 0.5 || e.scrollWidth > e.clientWidth + 1
+      })
+      .map((e) => `${e.tagName} ${(e.getAttribute('aria-label') || e.innerText || (e as HTMLInputElement).type || '').slice(0, 40)}`)
+  })

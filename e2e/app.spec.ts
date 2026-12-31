@@ -3,7 +3,9 @@ import { expect, test as base, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { en } from '../src/i18n/en'
 import { it as italian } from '../src/i18n/it'
-import { openApp, rome, SAMPLE, type SeedDay } from './helpers'
+import {
+  forceIphoneFields, openApp, overflowing, rome, SAMPLE, type SeedDay,
+} from './helpers'
 
 /** Ogni test fallisce se la pagina produce errori (compresi i blocchi di sicurezza CSP). */
 const test = base.extend<{ noErrors: void }>({
@@ -586,6 +588,44 @@ test('Home visibile senza scorrere, anche con un avviso', async ({ page }, info)
     }
   }
 })
+
+// 320 è il telefono più stretto ancora in uso, 393 l'iPhone più diffuso.
+for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en', w]] as const)) {
+  test(`campi e testi restano nello schermo: ${width} punti, ${language}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 740 })
+    const words = language === 'it' ? italian : en
+    const panels: [string, () => Promise<void>][] = [
+      ['', () => button(page, words.home.leaveEarly).click()],
+      ['', () => button(page, words.home.forgotEntry).click()],
+      ['storico', () => button(page, words.history.absence).first().click()],
+      ['storico', () => button(page, words.history.addDay).click()],
+      ['storico', () => page.getByTestId('day-2027-01-05').click()],
+      ['statistiche', () => button(page, words.stats.markFuture).click()],
+      ['statistiche', () => page.getByTestId('period').click()],
+      ['impostazioni', () => button(page, words.settings.schedule).click()],
+      ['impostazioni', () => button(page, words.settings.patron).click()],
+      ['impostazioni', () => button(page, words.settings.initialBalance).click()],
+    ]
+    const days: SeedDay[] = [
+      ...SAMPLE, { date: '2027-01-20', absence: { kind: 'recupero', minutes: null }, note: 'Una nota piuttosto lunga da mostrare' },
+    ]
+    await openApp(page, rome(DAY, '08:00'), { days, settings: { language } })
+    for (const [route, open] of panels) {
+      await page.evaluate((hash) => { location.hash = hash }, `#/${route}`)
+      await expect(page.locator('main h1')).toHaveText(
+        words.nav[({ '': 'home', storico: 'history', statistiche: 'stats', impostazioni: 'settings' } as const)[route as '']],
+      )
+      expect(await overflowing(page), `${route || 'home'} a ${width}`).toEqual([])
+      await open()
+      const title = await page.getByRole('dialog').getByRole('heading').first().innerText()
+      expect(await forceIphoneFields(page), `campi nativi in "${title}"`).toBe(0)
+      expect(await overflowing(page), `"${title}" a ${width}`).toEqual([])
+      await expect(button(page, words.common.close)).not.toBeFocused()
+      await button(page, words.common.close).click()
+    }
+  })
+}
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`accessibilità, tema ${scheme}`, () => {

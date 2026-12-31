@@ -60,10 +60,13 @@ export function Section({ title, children }: { title: string; children: ReactNod
 /** Pannello dal basso basato su <dialog>: fuoco, Esc e sfondo sono gestiti dal browser. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
+    // Il browser metterebbe a fuoco la X, che su iPhone apparirebbe cerchiata senza motivo.
+    heading.current?.focus({ preventScroll: true })
     return () => dialog?.close()
   }, [])
   return (
@@ -80,7 +83,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     >
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id={titleId} className="text-xl font-bold tracking-tight">{title}</h2>
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">{title}</h2>
           <button
             type="button"
             onClick={onClose}
