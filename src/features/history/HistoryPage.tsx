@@ -37,7 +37,7 @@ export function HistoryPage() {
         action={
           <div className="flex gap-2">
             <Button tone="card" className="px-4!" onClick={() => setAddingAbsence(true)}>
-              <CalendarOff size={18} aria-hidden /> {t.history.absence}
+              <CalendarOff size={18} aria-hidden /> <span className="max-[349px]:sr-only">{t.history.absence}</span>
             </Button>
             <Button tone="card" className="w-12 px-0!" aria-label={t.history.addDay} onClick={() => setEditing({ newDate: suggestDate(days, today) })}>
               <Plus size={22} aria-hidden />

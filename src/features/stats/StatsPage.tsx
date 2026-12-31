@@ -223,7 +223,7 @@ function Calendar({
             >
               <span className="sr-only">{formatLongDay(date)}: {spoken}</span>
               <span aria-hidden className={cx('text-sm', row && 'font-semibold')}>{Number(date.slice(8))}</span>
-              <span aria-hidden className="flex h-3.5 items-center text-[0.7rem] font-semibold">{text}</span>
+              <span aria-hidden className="flex h-3.5 items-center text-[0.7rem] font-semibold max-[349px]:text-[0.6rem] max-[349px]:tracking-tighter">{text}</span>
             </button>
           )
         })}

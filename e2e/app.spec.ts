@@ -611,16 +611,18 @@ for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en'
       ...SAMPLE, { date: '2027-01-20', absence: { kind: 'recupero', minutes: null }, note: 'Una nota piuttosto lunga da mostrare' },
     ]
     await openApp(page, rome(DAY, '08:00'), { days, settings: { language } })
+    // Un carattere molto largo copre le differenze tra un telefono e l'altro.
+    await page.addStyleTag({ content: 'body, button, input, select, textarea { font-family: DejaVu Sans, Verdana !important }' })
     for (const [route, open] of panels) {
       await page.evaluate((hash) => { location.hash = hash }, `#/${route}`)
       await expect(page.locator('main h1')).toHaveText(
         words.nav[({ '': 'home', storico: 'history', statistiche: 'stats', impostazioni: 'settings' } as const)[route as '']],
       )
-      expect(await overflowing(page), `${route || 'home'} a ${width}`).toEqual([])
+      expect.soft(await overflowing(page), `${route || 'home'} a ${width}`).toEqual([])
       await open()
       const title = await page.getByRole('dialog').getByRole('heading').first().innerText()
-      expect(await forceIphoneFields(page), `campi nativi in "${title}"`).toBe(0)
-      expect(await overflowing(page), `"${title}" a ${width}`).toEqual([])
+      expect.soft(await forceIphoneFields(page), `campi nativi in "${title}"`).toBe(0)
+      expect.soft(await overflowing(page), `"${title}" a ${width}`).toEqual([])
       await expect(button(page, words.common.close)).not.toBeFocused()
       await button(page, words.common.close).click()
     }
