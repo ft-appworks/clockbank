@@ -50,8 +50,6 @@ Da fare su iPhone e su Android, perché questi punti dipendono dal telefono:
 6. *Esporta per Excel*: colonne e accenti sono corretti.
 7. In *Storico → Aggiungi* gli orari sono in formato 24 ore (segue le impostazioni del telefono).
 8. Con l'app aperta all'orario di uscita compare l'avviso.
-9. Il cielo della Home si raccorda bene con la barra di stato in alto. Altrimenti: *Impostazioni →
-   Sfondo → Semplice*.
 
 Alla fine elimina le giornate di prova dallo Storico.
 

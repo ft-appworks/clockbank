@@ -266,7 +266,7 @@ test("uscita anticipata fissata in Home, poi tolta", async ({ page }) => {
   await button(page, 'Esci prima').click()
   await button(page, 'Tieni in Home').click()
   await expect(page.getByTestId('hero-time')).toHaveText('16:30')
-  await expect(page.getByText('ordinaria 17:00')).toBeVisible()
+  await expect(button(page, 'Torna alle 17:00')).toBeVisible()
   await expect(total(page)).toHaveText('+1h 30min')
   await page.reload()
   await expect(page.getByTestId('hero-time')).toHaveText('16:30')

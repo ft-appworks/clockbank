@@ -1,7 +1,7 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { skyPhase, sunTimes, type SkyPhase } from '../domain/sun'
 import { dateKeyOf } from '../domain/time'
-import { setStatusBarColor, useIsDark } from '../hooks/useTheme'
+import { useIsDark } from '../hooks/useTheme'
 import { SKY } from './sky-palette'
 import { cx } from './ui'
 
@@ -15,7 +15,10 @@ const PLAIN = {
   '--hero-fill': 'var(--primary)',
 } as CSSProperties
 
-/** Sfondo della Home: arriva fino ai bordi e sotto la barra di stato. */
+/**
+ * Riquadro con il cielo, arrotondato su tutti i lati: su iPhone la barra di stato resta del colore
+ * della pagina e un bordo dritto in alto sembrerebbe tagliato.
+ */
 export function HeroPanel({
   now, sky, sun, children,
 }: {
@@ -28,12 +31,6 @@ export function HeroPanel({
   const dark = useIsDark()
   const phase = skyPhase(now)
   const tone = SKY[dark ? 'dark' : 'light'][phase]
-
-  useEffect(() => {
-    if (!sky) return
-    setStatusBarColor(tone.top)
-    return () => setStatusBarColor(null)
-  }, [sky, tone])
 
   if (!sky) {
     return <div className="flex flex-1 flex-col gap-3 short:gap-2" style={PLAIN}>{children(null)}</div>
@@ -51,7 +48,7 @@ export function HeroPanel({
     <div
       data-sky={phase}
       style={style}
-      className="sky relative -mx-4 -mt-[max(0.75rem,env(safe-area-inset-top))] flex flex-1 flex-col gap-3 overflow-hidden rounded-b-[2rem] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 short:gap-2 short:pb-3"
+      className="sky relative flex short:-mt-2 flex-1 flex-col gap-3 overflow-hidden rounded-[2rem] p-4 short:gap-2 short:pt-3 short:pb-3"
     >
       {phase === 'night' ? <div className="sky-stars" aria-hidden /> : <Clouds dark={dark} />}
       <div className="relative flex flex-1 flex-col gap-3 short:gap-2">
@@ -96,7 +93,7 @@ function Clouds({ dark }: { dark: boolean }) {
         'top-[40%] left-[-7%] w-24 [animation-duration:110s]',
         'top-[34%] left-[84%] w-28 [animation-duration:140s]',
       ].map((position) => (
-        <svg key={position} viewBox="0 -2 124 48" className={cx('cloud absolute', position)}>
+        <svg key={position} viewBox="0 -2 124 48" className={cx('cloud absolute overflow-visible', position)}>
           <path d="M20 44a15 15 0 0 1-1-30 22 22 0 0 1 42-4 17 17 0 0 1 28 9 13 13 0 0 1 11 25Z" fill="#fff" />
         </svg>
       ))}

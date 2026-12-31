@@ -182,7 +182,10 @@ export function HomePage() {
                   ) : (
                     <strong className="font-semibold text-(--hero-ink)">Puoi uscire</strong>
                   )}
-                  {live.earlyMark !== null && live.overtimeMinutes === 0 && ` · ordinaria ${instantTime(live.ordinary)}`}
+                  {live.earlyMark !== null && live.overtimeMinutes === 0 && (
+                    // Sui telefoni piccoli l'orario ordinario resta nel pulsante "Torna alle …".
+                    <span className="short:hidden"> · ordinaria {instantTime(live.ordinary)}</span>
+                  )}
                 </Hero>
               )}
               {live && due === 0 && (
