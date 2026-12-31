@@ -37,7 +37,7 @@ export async function openApp(
   await page.evaluate(
     async ({ records, settings }) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('timbrature-db')
+        const request = indexedDB.open('clockbank-db')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })

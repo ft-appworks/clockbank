@@ -11,7 +11,7 @@ import { toCsv } from './csv'
 import {
   activeDays, deleteDay, punchIn, punchOut, punchOutOnly, saveDay, setBreak, undo,
 } from './days-repo'
-import { TimbratureDb } from './db'
+import { ClockBankDb } from './db'
 import { getSettings, updateSettings } from './settings-repo'
 
 const ms = (date: string, time: string) => Date.parse(romeInstant(date, time)!)
@@ -20,10 +20,10 @@ const draft = (d: Partial<DayDraft>): DayDraft => ({
 })
 const LATER = ms('2027-02-01', '12:00')
 
-let store: TimbratureDb
+let store: ClockBankDb
 let n = 0
 beforeEach(() => {
-  store = new TimbratureDb(`test-${n++}`)
+  store = new ClockBankDb(`test-${n++}`)
 })
 const balance = async () => {
   const { initialBalance } = await getSettings(store)
@@ -61,7 +61,7 @@ describe('timbrature', () => {
   it('il turno sopravvive alla riapertura e passa la mezzanotte', async () => {
     await punchIn(ms('2027-01-11', '22:00'), store)
     store.close()
-    store = new TimbratureDb(store.name)
+    store = new ClockBankDb(store.name)
     await punchOut(ms('2027-01-12', '06:45'), store)
     const [d] = await activeDays(store)
     expect(d).toMatchObject({ date: '2027-01-11', clockOut: '2027-01-12T05:45Z' })
@@ -133,7 +133,7 @@ describe('backup', () => {
     await fill()
     const text = JSON.stringify(await createBackup(LATER, store))
     const before = await store.days.toArray()
-    const target = new TimbratureDb(`restore-${n++}`)
+    const target = new ClockBankDb(`restore-${n++}`)
     await restoreBackup(parseBackup(text), 'replace', LATER, target)
     expect(await target.days.toArray()).toEqual(before)
     expect(await getSettings(target)).toMatchObject({ initialBalance: 60, breakMinutes: 30, onboarded: true })
@@ -142,7 +142,7 @@ describe('backup', () => {
   it('il ripristino si può annullare', async () => {
     await fill()
     const before = await store.days.toArray()
-    const empty = await createBackup(LATER, new TimbratureDb(`empty-${n++}`))
+    const empty = await createBackup(LATER, new ClockBankDb(`empty-${n++}`))
     await restoreBackup(empty, 'replace', LATER, store)
     expect(await activeDays(store)).toHaveLength(0)
     expect(await undoRestore(store)).toBe(true)
@@ -152,7 +152,7 @@ describe('backup', () => {
 
   it('l’unione tiene la modifica più recente, comprese le eliminazioni', async () => {
     await fill()
-    const other = new TimbratureDb(`other-${n++}`)
+    const other = new ClockBankDb(`other-${n++}`)
     await restoreBackup(await createBackup(LATER, store), 'replace', LATER, other)
     await saveDay(draft({ date: '2027-01-12', outTime: '17:00' }), '2027-01-12', LATER + 60_000, other)
     await saveDay(draft({ date: '2027-01-14' }), null, LATER + 60_000, other)

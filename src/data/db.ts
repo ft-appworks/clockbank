@@ -35,15 +35,15 @@ export interface Snapshot {
   days: WorkDay[]
 }
 
-export class TimbratureDb extends Dexie {
+export class ClockBankDb extends Dexie {
   days!: EntityTable<WorkDay, 'date'>
   settings!: EntityTable<Settings, 'id'>
   snapshots!: EntityTable<Snapshot, 'id'>
 
-  constructor(name = 'timbrature-db') {
+  constructor(name = 'clockbank-db') {
     super(name)
     this.version(1).stores({ days: 'date', settings: 'id', snapshots: 'id' })
   }
 }
 
-export const db = new TimbratureDb()
+export const db = new ClockBankDb()

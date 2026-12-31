@@ -73,7 +73,7 @@ function Header({ text }: { text: string }) {
   return (
     <header>
       <img src="./icon.svg" alt="" className="size-16" />
-      <h1 className="mt-4 text-3xl font-bold tracking-tight">Timbrature</h1>
+      <h1 className="mt-4 text-3xl font-bold tracking-tight">ClockBank</h1>
       <p className="mt-2 text-muted">{text}</p>
     </header>
   )

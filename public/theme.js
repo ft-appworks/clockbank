@@ -2,7 +2,7 @@
 ;(function () {
   var saved = null
   try {
-    saved = localStorage.getItem('timbrature-theme')
+    saved = localStorage.getItem('clockbank-theme')
   } catch (e) {}
   var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'

@@ -25,7 +25,7 @@ export function ExitAlert() {
       navigator.vibrate?.([200, 100, 200])
       if ('Notification' in window && Notification.permission === 'granted') {
         const registration = await navigator.serviceWorker?.getRegistration()
-        await registration?.showNotification('Timbrature', { body: message, tag: 'uscita', icon: './icon-192.png' })
+        await registration?.showNotification('ClockBank', { body: message, tag: 'uscita', icon: './icon-192.png' })
       }
     }, at - Date.now())
     return () => clearTimeout(timer)

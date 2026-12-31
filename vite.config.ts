@@ -32,8 +32,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       manifest: {
-        name: 'Timbrature',
-        short_name: 'Timbrature',
+        name: 'ClockBank',
+        short_name: 'ClockBank',
         description: 'Timbrature di lavoro e banca ore',
         lang: 'it',
         id: './',

@@ -1,4 +1,6 @@
-# Timbrature
+# ClockBank
+
+**App:** https://ft-appworks.github.io/clockbank/
 
 App personale per timbrare ingresso e uscita dal lavoro e tenere la banca ore.
 Funziona senza internet, si installa sulla schermata Home e salva i dati **solo sul telefono**.

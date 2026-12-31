@@ -262,7 +262,7 @@ test('backup, cancellazione e ripristino', async ({ page }) => {
   // Senza menu di condivisione il file viene scaricato.
   await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, /Crea backup/).click()])
-  expect(download.suggestedFilename()).toBe('timbrature-backup-2027-01-14.json')
+  expect(download.suggestedFilename()).toBe('clockbank-backup-2027-01-14.json')
   const content = await readFile(await download.path())
   const [csv] = await Promise.all([page.waitForEvent('download'), button(page, /Esporta per Excel/).click()])
   expect((await readFile(await csv.path(), 'utf8')).split('\r\n')).toHaveLength(SAMPLE.length + 2)
@@ -294,7 +294,7 @@ test('backup, cancellazione e ripristino', async ({ page }) => {
 test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page }, info) => {
   const at = new Date(rome(DAY, '08:00')).toISOString()
   const backup = {
-    app: 'timbrature', version: 1, exportedAt: at,
+    app: 'clockbank', version: 1, exportedAt: at,
     settings: { targetMinutes: 456, breakMinutes: 30, initialBalance: 90, theme: 'auto', exitAlert: true },
     days: [{
       date: '2027-01-13', clockIn: '2027-01-13T07:15Z', clockOut: '2027-01-13T15:21Z', breakMinutes: 30,

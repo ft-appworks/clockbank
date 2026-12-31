@@ -8,9 +8,9 @@ export function exitIcs(date: string, exit: Instant, nowMs = Date.now()): string
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Timbrature//IT',
+    'PRODID:-//ClockBank//IT',
     'BEGIN:VEVENT',
-    `UID:uscita-${date}@timbrature.app`,
+    `UID:uscita-${date}@clockbank.app`,
     `DTSTAMP:${new Date(nowMs).toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
     `DTSTART:${compact(exit)}`,
     `DTEND:${compact(addMinutes(exit, 5))}`,

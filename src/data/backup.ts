@@ -33,7 +33,7 @@ const daySchema = z
   .refine((d) => !d.clockIn || instantDate(d.clockIn) === d.date)
 
 const backupSchema = z.object({
-  app: z.literal('timbrature'),
+  app: z.literal('clockbank'),
   version: z.number().int().min(1),
   exportedAt: timestamp,
   settings: z.object({
@@ -56,7 +56,7 @@ export class BackupError extends Error {}
 export async function createBackup(nowMs = Date.now(), store = db): Promise<Backup> {
   const { targetMinutes, breakMinutes, initialBalance, theme, exitAlert } = await getSettings(store)
   return {
-    app: 'timbrature',
+    app: 'clockbank',
     version: BACKUP_VERSION,
     exportedAt: new Date(nowMs).toISOString(),
     settings: { targetMinutes, breakMinutes, initialBalance, theme, exitAlert },
@@ -65,7 +65,7 @@ export async function createBackup(nowMs = Date.now(), store = db): Promise<Back
 }
 
 export function backupFileName(nowMs = Date.now()): string {
-  return `timbrature-backup-${dateKeyOf(nowMs)}.json`
+  return `clockbank-backup-${dateKeyOf(nowMs)}.json`
 }
 
 /** Valida tutto il file prima di toccare i dati. */
@@ -82,7 +82,7 @@ export function parseBackup(text: string): Backup {
   }
   const parsed = backupSchema.safeParse(raw)
   if (!parsed.success) {
-    throw new BackupError('Il file non è un backup di Timbrature valido, oppure è danneggiato.')
+    throw new BackupError('Il file non è un backup di ClockBank valido, oppure è danneggiato.')
   }
   return parsed.data
 }

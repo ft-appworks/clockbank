@@ -44,7 +44,7 @@ export function SettingsPage() {
   }
 
   const exportCsv = async () => {
-    await deliverFile(`timbrature-${dateKeyOf(Date.now())}.csv`, 'text/csv', toCsv(ledger))
+    await deliverFile(`clockbank-${dateKeyOf(Date.now())}.csv`, 'text/csv', toCsv(ledger))
   }
 
   return (
@@ -143,7 +143,7 @@ export function SettingsPage() {
         </Section>
       )}
 
-      <p className="mt-8 text-center text-sm text-muted">Timbrature {__APP_VERSION__}</p>
+      <p className="mt-8 text-center text-sm text-muted">ClockBank {__APP_VERSION__}</p>
 
       {editing === 'target' && (
         <MinutesSheet
@@ -276,7 +276,7 @@ export function IosInstallSteps({ className }: { className?: string }) {
         <>Apri questa pagina in <strong>Safari</strong></>,
         <>Tocca <strong>Condividi</strong> <Share size={18} className="inline align-text-bottom text-primary" aria-hidden /></>,
         <>Scegli <strong>Aggiungi alla schermata Home</strong></>,
-        <>Apri Timbrature dalla nuova icona</>,
+        <>Apri ClockBank dalla nuova icona</>,
       ].map((step, i) => (
         <li key={i} className="flex items-center gap-3">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary">{i + 1}</span>

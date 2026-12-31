@@ -6,7 +6,7 @@ export function useTheme(theme: Theme | undefined) {
     if (!theme) return
     try {
       // Copia letta da theme.js prima che il database sia pronto.
-      localStorage.setItem('timbrature-theme', theme)
+      localStorage.setItem('clockbank-theme', theme)
     } catch {
       // Archiviazione bloccata: il tema si applica comunque a questa sessione.
     }
