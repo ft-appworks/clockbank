@@ -4,17 +4,19 @@ import {
 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
+import { PageHeader } from '../../components/Sky'
 import { useToast } from '../../components/Toast'
-import { Balance, Button, Card, Chip, ConfirmSheet, cx, DurationInput, PageTitle, Section, Segmented, Sheet } from '../../components/ui'
+import { Balance, Button, Card, Chip, ConfirmSheet, cx, DurationInput, Section, Segmented, Sheet } from '../../components/ui'
 import { backupFileName, createBackup, undoRestore } from '../../data/backup'
 import { toCsv } from '../../data/csv'
 import { db, type Background, type Theme } from '../../data/db'
 import { deliverFile } from '../../data/files'
 import { updateSettings } from '../../data/settings-repo'
-import { dateKeyOf, formatFullDay, timeOf } from '../../domain/time'
+import { dateKeyOf, formatFullDay, formatMonthDay, inSentence, timeOf } from '../../domain/time'
 import { useData } from '../../hooks/useData'
 import { isIos, isStandalone, useInstall } from '../../hooks/useInstall'
-import { formatMonthDay, PatronSheet } from './PatronSheet'
+import { LANGUAGES, t, type Language } from '../../i18n'
+import { PatronSheet } from './PatronSheet'
 import { useRestorePicker } from './RestoreSheet'
 import { ScheduleSheet, scheduleSummary } from './ScheduleSheet'
 
@@ -40,7 +42,7 @@ export function SettingsPage() {
     const content = JSON.stringify(await createBackup(), null, 2)
     if (await deliverFile(backupFileName(), 'application/json', content)) {
       await updateSettings({ lastBackupAt: new Date().toISOString() })
-      toast({ message: 'Backup creato' })
+      toast({ message: t.settings.backupCreated })
     }
   }
 
@@ -50,45 +52,54 @@ export function SettingsPage() {
 
   return (
     <div className="pb-4">
-      <PageTitle>Impostazioni</PageTitle>
+      <PageHeader title={t.nav.settings} />
 
-      <Section title="Lavoro">
+      <Section title={t.settings.work}>
         <Card className="divide-y divide-line overflow-hidden">
-          <Row icon={CalendarDays} label="Orario settimanale" detail={scheduleSummary(settings.schedule)} onClick={() => setEditing('schedule')} />
-          <Row icon={PartyPopper} label="Santo patrono" value={settings.patronSaint ? formatMonthDay(settings.patronSaint) : 'Nessuno'} onClick={() => setEditing('patron')} />
-          <Row icon={PiggyBank} label="Saldo iniziale" value={<Balance minutes={settings.initialBalance} />} onClick={() => setEditing('initial')} />
+          <Row icon={CalendarDays} label={t.settings.schedule} detail={scheduleSummary(settings.schedule)} onClick={() => setEditing('schedule')} />
+          <Row icon={PartyPopper} label={t.settings.patron} value={settings.patronSaint ? formatMonthDay(settings.patronSaint) : t.settings.none} onClick={() => setEditing('patron')} />
+          <Row icon={PiggyBank} label={t.settings.initialBalance} value={<Balance minutes={settings.initialBalance} />} onClick={() => setEditing('initial')} />
         </Card>
       </Section>
 
-      <Section title="Aspetto">
+      <Section title={t.settings.language}>
+        <Segmented<Language>
+          label={t.settings.language}
+          value={settings.language}
+          onChange={(language) => void updateSettings({ language })}
+          options={LANGUAGES}
+        />
+      </Section>
+
+      <Section title={t.settings.appearance}>
         <Segmented<Theme>
-          label="Tema"
+          label={t.settings.theme}
           value={settings.theme}
           onChange={(theme) => void updateSettings({ theme })}
           options={[
-            { value: 'auto', label: 'Automatico' },
-            { value: 'light', label: 'Chiaro' },
-            { value: 'dark', label: 'Scuro' },
+            { value: 'auto', label: t.settings.themes.auto },
+            { value: 'light', label: t.settings.themes.light },
+            { value: 'dark', label: t.settings.themes.dark },
           ]}
         />
         <div className="mt-2">
           <Segmented<Background>
-            label="Sfondo"
+            label={t.settings.background}
             value={settings.background}
             onChange={(background) => void updateSettings({ background })}
             options={[
-              { value: 'sky', label: 'Cielo' },
-              { value: 'plain', label: 'Semplice' },
+              { value: 'sky', label: t.settings.backgrounds.sky },
+              { value: 'plain', label: t.settings.backgrounds.plain },
             ]}
           />
         </div>
       </Section>
 
-      <Section title="Avvisi">
+      <Section title={t.settings.alerts}>
         <Card className="divide-y divide-line overflow-hidden">
           <label className="flex min-h-14 items-center gap-4 px-5 py-3">
             <BellRing size={20} className="shrink-0 text-primary" aria-hidden />
-            <span className="flex-1">Avviso all'orario di uscita</span>
+            <span className="flex-1">{t.settings.exitAlert}</span>
             <input
               type="checkbox"
               role="switch"
@@ -104,49 +115,47 @@ export function SettingsPage() {
           {settings.exitAlert && permission === 'default' && (
             <div className="px-5 py-3">
               <Button tone="soft" className="w-full" onClick={async () => setPermission(await Notification.requestPermission())}>
-                Consenti anche le notifiche di sistema
+                {t.settings.allowNotifications}
               </Button>
             </div>
           )}
         </Card>
         <p className="mt-2 px-1 text-sm text-muted">
-          {permission === 'denied' && 'Le notifiche di sistema sono bloccate nelle impostazioni del telefono. '}
-          L'avviso arriva se l'app è aperta. Per riceverlo anche ad app chiusa usa "Aggiungi al
-          calendario" nella Home.
+          {permission === 'denied' && t.settings.notificationsBlocked}
+          {t.settings.alertHint}
         </p>
       </Section>
 
-      <Section title="Dati">
+      <Section title={t.settings.data}>
         <Card className="divide-y divide-line overflow-hidden">
-          <Row icon={HardDriveDownload} label="Crea backup" detail={
+          <Row icon={HardDriveDownload} label={t.settings.createBackup} detail={
             settings.lastBackupAt
-              ? `Ultimo: ${formatFullDay(dateKeyOf(Date.parse(settings.lastBackupAt))).toLowerCase()}`
-              : 'Nessun backup finora'
+              ? t.settings.lastBackup(inSentence(formatFullDay(dateKeyOf(Date.parse(settings.lastBackupAt)))))
+              : t.settings.noBackup
           } onClick={() => void backup()} />
           <label className="press flex min-h-14 items-center gap-4 px-5 py-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary">
             <HardDriveUpload size={20} className="shrink-0 text-primary" aria-hidden />
-            <span className="flex-1">Ripristina da un backup</span>
+            <span className="flex-1">{t.settings.restore}</span>
             {restore.input}
             <ChevronRight size={18} className="text-muted" aria-hidden />
           </label>
           {snapshot && (
-            <Row icon={Undo2} label="Annulla l'ultimo ripristino" onClick={() => setEditing('undo-restore')} />
+            <Row icon={Undo2} label={t.settings.undoRestore} onClick={() => setEditing('undo-restore')} />
           )}
-          <Row icon={FileSpreadsheet} label="Esporta per Excel (CSV)" onClick={() => void exportCsv()} />
+          <Row icon={FileSpreadsheet} label={t.settings.exportCsv} onClick={() => void exportCsv()} />
         </Card>
         <p className="mt-2 px-1 text-sm text-muted">
-          I dati restano solo su questo telefono. Salva il backup altrove, per esempio su iCloud Drive,
-          Google Drive o via email.
-          {persisted === false && ' Il sistema non ha garantito la conservazione permanente: installa l\'app e fai backup regolari.'}
+          {t.settings.dataHint}
+          {persisted === false && t.settings.notPersisted}
         </p>
       </Section>
 
       {!isStandalone() && (canPrompt || isIos()) && (
-        <Section title="Installazione">
+        <Section title={t.settings.installation}>
           <Card className="px-5 py-4">
             {canPrompt ? (
               <Button className="w-full" onClick={() => void install()}>
-                <SmartphoneNfc size={20} aria-hidden /> Installa l'app
+                <SmartphoneNfc size={20} aria-hidden /> {t.settings.install}
               </Button>
             ) : (
               <IosInstallSteps />
@@ -162,14 +171,14 @@ export function SettingsPage() {
       {editing === 'initial' && <InitialBalanceSheet value={settings.initialBalance} onClose={() => setEditing(null)} />}
       {editing === 'undo-restore' && snapshot && (
         <ConfirmSheet
-          title="Annullare il ripristino?"
-          body={`I dati tornano a com'erano ${formatFullDay(dateKeyOf(Date.parse(snapshot.takenAt))).toLowerCase()} alle ${timeOf(Date.parse(snapshot.takenAt))}. Le timbrature registrate o modificate dopo quel momento andranno perse.`}
-          confirm="Annulla il ripristino"
+          title={t.settings.undoTitle}
+          body={t.settings.undoBody(inSentence(formatFullDay(dateKeyOf(Date.parse(snapshot.takenAt)))), timeOf(Date.parse(snapshot.takenAt)))}
+          confirm={t.settings.undoConfirm}
           danger
-          dismiss="Mantieni i dati attuali"
+          dismiss={t.settings.undoDismiss}
           onConfirm={async () => {
             setEditing(null)
-            if (await undoRestore()) toast({ message: 'Dati riportati a prima del ripristino' })
+            if (await undoRestore()) toast({ message: t.settings.undone })
           }}
           onClose={() => setEditing(null)}
         />
@@ -203,7 +212,7 @@ export function SignedDuration({
   const magnitude = Math.abs(value)
   return (
     <div className="grid gap-2">
-      <div role="group" aria-label="Segno" className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label={t.settings.sign} className="grid grid-cols-2 gap-2">
         {[false, true].map((isNegative) => (
           <Chip
             key={String(isNegative)}
@@ -213,7 +222,7 @@ export function SignedDuration({
               onChange(isNegative ? -magnitude : magnitude)
             }}
           >
-            {isNegative ? 'In negativo (-)' : 'In positivo (+)'}
+            {isNegative ? t.settings.negative : t.settings.positive}
           </Chip>
         ))}
       </div>
@@ -225,7 +234,7 @@ export function SignedDuration({
 function InitialBalanceSheet({ value, onClose }: { value: number; onClose: () => void }) {
   const [draft, setDraft] = useState(value)
   return (
-    <Sheet title="Saldo iniziale" onClose={onClose}>
+    <Sheet title={t.settings.initialBalance} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault()
@@ -234,11 +243,11 @@ function InitialBalanceSheet({ value, onClose }: { value: number; onClose: () =>
           onClose()
         }}
       >
-        <SignedDuration label="Saldo iniziale" value={draft} onChange={setDraft} maxHours={999} />
+        <SignedDuration label={t.settings.initialBalance} value={draft} onChange={setDraft} maxHours={999} />
         <p className="mt-3 px-1 text-sm text-muted">
-          Ore già accumulate prima di usare l'app. Si sommano al saldo complessivo e al progressivo.
+          {t.settings.initialHint}
         </p>
-        <Button type="submit" className="mt-5 w-full">Salva</Button>
+        <Button type="submit" className="mt-5 w-full">{t.common.save}</Button>
       </form>
     </Sheet>
   )
@@ -247,15 +256,13 @@ function InitialBalanceSheet({ value, onClose }: { value: number; onClose: () =>
 export function IosInstallSteps({ className }: { className?: string }) {
   return (
     <ol className={cx('grid gap-3', className)}>
-      {[
-        <>Apri questa pagina in <strong>Safari</strong></>,
-        <>Tocca <strong>Condividi</strong> <Share size={18} className="inline align-text-bottom text-primary" aria-hidden /></>,
-        <>Scegli <strong>Aggiungi alla schermata Home</strong></>,
-        <>Apri ClockBank dalla nuova icona</>,
-      ].map((step, i) => (
+      {t.settings.iosSteps.map(([before, strong, after], i) => (
         <li key={i} className="flex items-center gap-3">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary">{i + 1}</span>
-          <span>{step}</span>
+          <span>
+            {before}{strong && <strong>{strong}</strong>}{after}
+            {i === 1 && <Share size={18} className="ml-1 inline align-text-bottom text-primary" aria-hidden />}
+          </span>
         </li>
       ))}
     </ol>

@@ -1,6 +1,8 @@
 import type { LedgerRow } from './balance'
-import type { DateKey } from './time'
-import type { AbsenceKind, WorkDay } from './workday'
+import type { MonthDay } from './holidays'
+import { dayDefaults, type WeekSchedule } from './schedule'
+import { addDays, type DateKey } from './time'
+import { dueMinutes, type Absence, type AbsenceKind, type WorkDay } from './workday'
 
 export interface Summary {
   /** Giornate completate con timbrature: le assenze non sono giorni lavorati. */
@@ -84,4 +86,44 @@ export function absenceTotals(
     else t.minutes += absence.minutes
   }
   return totals
+}
+
+export interface AbsencePeriod {
+  absence: Absence
+  note: string
+  /** Giornate segnate, in ordine: i giorni saltati nel mezzo non compaiono. */
+  dates: DateKey[]
+}
+
+/**
+ * Assenze dopo `today` riunite in periodi. Due giornate uguali stanno nello stesso periodo se
+ * tra loro ci sono solo giorni liberi: ferie da venerdì a lunedì sono un periodo unico.
+ */
+export function plannedPeriods(
+  days: WorkDay[],
+  today: DateKey,
+  settings: { schedule: WeekSchedule; patronSaint: MonthDay | null },
+): AbsencePeriod[] {
+  const recorded = new Set(days.map((d) => d.date))
+  const isFree = (date: DateKey) =>
+    !recorded.has(date) && dueMinutes(dayDefaults(date, settings)) === 0
+  const adjacent = (from: DateKey, to: DateKey) => {
+    let date = addDays(from, 1)
+    while (date < to && isFree(date)) date = addDays(date, 1)
+    return date === to
+  }
+  const periods: AbsencePeriod[] = []
+  for (const { date, absence, note } of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!absence || date <= today) continue
+    const last = periods.at(-1)
+    if (
+      last && last.absence.kind === absence.kind && last.absence.minutes === absence.minutes &&
+      last.note === note && adjacent(last.dates.at(-1)!, date)
+    ) {
+      last.dates.push(date)
+    } else {
+      periods.push({ absence, note, dates: [date] })
+    }
+  }
+  return periods
 }

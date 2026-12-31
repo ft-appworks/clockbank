@@ -1,8 +1,9 @@
+import { t } from '../i18n'
 import {
-  addDays, formatLongDay, instantMs, instantTime, isDateKey, minutesBetween, romeInstant,
+  addDays, formatLongDay, inSentence, instantMs, instantTime, isDateKey, minutesBetween, romeInstant,
   type DateKey, type Instant,
 } from './time'
-import { ABSENCES, MAX_SHIFT_MINUTES, type Absence, type WorkDay } from './workday'
+import { absenceLabel, MAX_SHIFT_MINUTES, type Absence, type WorkDay } from './workday'
 import { formatDuration } from './balance'
 
 export interface DayDraft {
@@ -26,8 +27,6 @@ export interface ResolvedTimes {
 export const MAX_NOTE = 500
 export const LIMITS = { break: 240, target: 960 } as const
 
-const DST_ERROR = "Questo orario non esiste: quella notte scatta l'ora legale."
-
 /** Ferie, permesso, malattia o recupero per l'intera giornata: non prevedono timbrature. */
 export const excludesTimes = (absence: Absence | null) =>
   absence !== null && absence.minutes === null && absence.kind !== 'festivita'
@@ -40,12 +39,12 @@ export function resolveTimes(draft: DayDraft): ResolvedTimes | { error: string }
   let nextDay = false
   if (draft.inTime) {
     clockIn = romeInstant(draft.date, draft.inTime)
-    if (!clockIn) return { error: DST_ERROR }
+    if (!clockIn) return { error: t.errors.dst }
   }
   if (draft.outTime) {
     nextDay = Boolean(draft.inTime) && draft.outTime < draft.inTime
     clockOut = romeInstant(nextDay ? addDays(draft.date, 1) : draft.date, draft.outTime)
-    if (!clockOut) return { error: DST_ERROR }
+    if (!clockOut) return { error: t.errors.dst }
   }
   return { clockIn, clockOut, nextDay }
 }
@@ -56,18 +55,18 @@ export function validateDraft(
   others: WorkDay[],
   nowMs: number,
 ): string | null {
-  if (!isDateKey(draft.date)) return 'Scegli una data valida.'
+  if (!isDateKey(draft.date)) return t.errors.badDate
   if (!draft.absence && !draft.inTime && !draft.outTime) {
-    return "Inserisci almeno l'ingresso o l'uscita."
+    return t.errors.needTime
   }
-  if (!inRange(draft.breakMinutes, LIMITS.break)) return 'La pausa può durare al massimo 4 ore.'
-  if (!inRange(draft.targetMinutes, LIMITS.target)) return 'Le ore dovute possono essere al massimo 16.'
+  if (!inRange(draft.breakMinutes, LIMITS.break)) return t.errors.breakTooLong
+  if (!inRange(draft.targetMinutes, LIMITS.target)) return t.errors.dueTooLong
   const { absence } = draft
   if (absence && absence.minutes !== null) {
-    const { label } = ABSENCES[absence.kind]
-    if (absence.minutes <= 0) return `Indica quante ore di ${label.toLowerCase()}.`
+    const label = absenceLabel(absence.kind)
+    if (absence.minutes <= 0) return t.errors.absenceHours(label)
     if (absence.minutes >= draft.targetMinutes) {
-      return `Le ore di ${label.toLowerCase()} coprono tutta la giornata: scegli "Giornata intera".`
+      return t.errors.absenceWholeDay(label)
     }
   }
 
@@ -77,18 +76,18 @@ export function validateDraft(
 
   if (clockIn && clockOut) {
     const presence = minutesBetween(clockIn, clockOut)
-    if (presence <= 0) return "L'uscita deve essere diversa dall'ingresso."
+    if (presence <= 0) return t.errors.sameTime
     if (presence > MAX_SHIFT_MINUTES) {
-      return `Il turno durerebbe ${formatDuration(presence)}: controlla gli orari.`
+      return t.errors.tooLong(formatDuration(presence))
     }
   }
-  if (clockIn && instantMs(clockIn) > nowMs) return "L'ingresso non può essere nel futuro."
-  if (clockOut && instantMs(clockOut) > nowMs) return "L'uscita non può essere nel futuro."
+  if (clockIn && instantMs(clockIn) > nowMs) return t.errors.entryFuture
+  if (clockOut && instantMs(clockOut) > nowMs) return t.errors.exitFuture
 
   const clash = others.find((o) => overlaps(clockIn, clockOut, o))
   if (clash) {
     const end = instantTime(clash.clockOut!)
-    return `Si sovrappone al turno di ${formatLongDay(clash.date).toLowerCase()} (${instantTime(clash.clockIn!)} - ${end}).`
+    return t.errors.overlap(inSentence(formatLongDay(clash.date)), instantTime(clash.clockIn!), end)
   }
   return null
 }

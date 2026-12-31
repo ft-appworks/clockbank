@@ -1,19 +1,23 @@
+import { t } from '../i18n'
+import type { Dictionary } from '../i18n/it'
 import { addDays, type DateKey } from './time'
 
 /** Giorno ricorrente, "06-29". */
 export type MonthDay = string
 
-const FIXED: Record<MonthDay, string> = {
-  '01-01': 'Capodanno',
-  '01-06': 'Epifania',
-  '04-25': 'Festa della Liberazione',
-  '05-01': 'Festa dei lavoratori',
-  '06-02': 'Festa della Repubblica',
-  '08-15': 'Ferragosto',
-  '11-01': 'Ognissanti',
-  '12-08': 'Immacolata',
-  '12-25': 'Natale',
-  '12-26': 'Santo Stefano',
+type Holiday = keyof Dictionary['holidays']
+
+const FIXED: Record<MonthDay, Holiday> = {
+  '01-01': 'newYear',
+  '01-06': 'epiphany',
+  '04-25': 'liberation',
+  '05-01': 'labour',
+  '06-02': 'republic',
+  '08-15': 'assumption',
+  '11-01': 'allSaints',
+  '12-08': 'immaculate',
+  '12-25': 'christmas',
+  '12-26': 'stStephen',
 }
 
 /** Algoritmo di Meeus per il calendario gregoriano. */
@@ -34,16 +38,21 @@ export function easter(year: number): DateKey {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-/** Nome della festività nazionale o del patrono, null nei giorni normali. */
-export function holidayName(date: DateKey, patronSaint: MonthDay | null): string | null {
+function holidayOf(date: DateKey, patronSaint: MonthDay | null): Holiday | null {
   const monthDay = date.slice(5)
   const year = Number(date.slice(0, 4))
   const fixed = FIXED[monthDay]
   if (fixed) return fixed
   // Festa nazionale dal 2026 (legge 151/2025).
-  if (monthDay === '10-04' && year >= 2026) return 'San Francesco'
+  if (monthDay === '10-04' && year >= 2026) return 'francis'
   const sunday = easter(year)
-  if (date === sunday) return 'Pasqua'
-  if (date === addDays(sunday, 1)) return 'Pasquetta'
-  return monthDay === patronSaint ? 'Santo patrono' : null
+  if (date === sunday) return 'easter'
+  if (date === addDays(sunday, 1)) return 'easterMonday'
+  return monthDay === patronSaint ? 'patron' : null
+}
+
+/** Nome della festività nazionale o del patrono, null nei giorni normali. */
+export function holidayName(date: DateKey, patronSaint: MonthDay | null): string | null {
+  const holiday = holidayOf(date, patronSaint)
+  return holiday && t.holidays[holiday]
 }

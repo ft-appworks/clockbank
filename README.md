@@ -27,7 +27,7 @@ saldo totale    = saldo iniziale + somma delle giornate completate
 - Dopo 16 ore senza uscita la giornata è considerata incompleta.
 - Ogni giornata conserva la propria pausa e le proprie ore dovute: cambiare l'orario settimanale non
   tocca lo storico. Sabato e domenica partono da 0 ore dovute: se lavori, è tutto straordinario.
-- Ferie, permessi e malattia non cambiano il saldo. Il **recupero ore** scala le ore dovute dalla banca
+- Ferie, permessi, malattia, riposo e altro non cambiano il saldo. Il **recupero ore** scala le ore dovute dalla banca
   ore. Le assenze future contano solo quando arriva il giorno.
 - I festivi nazionali sono calcolati sul telefono; il patrono si imposta a mano.
 - "Tieni in Home" fissa un'uscita anticipata solo sullo schermo: il saldo dipende dalla timbratura.
@@ -63,6 +63,7 @@ npm run e2e        # percorsi completi nel browser
 npm run build      # versione da pubblicare, in dist/
 ```
 
+- `src/i18n`: testi in italiano e inglese; una frase mancante in `en.ts` blocca la compilazione
 - `src/domain`: calcoli, funzioni pure senza interfaccia né database
 - `src/data`: database, timbrature, backup, esportazioni
 - `src/features`: schermate

@@ -1,22 +1,23 @@
 import { ChartNoAxesColumn, History, House, Settings } from 'lucide-react'
+import { t } from '../i18n'
 import { routeHref, type Route } from '../hooks/useHashRoute'
 import { cx } from './ui'
 
 const TABS = [
-  { route: 'home', label: 'Home', Icon: House },
-  { route: 'storico', label: 'Storico', Icon: History },
-  { route: 'statistiche', label: 'Statistiche', Icon: ChartNoAxesColumn },
-  { route: 'impostazioni', label: 'Impostazioni', Icon: Settings },
+  { route: 'home', key: 'home', Icon: House },
+  { route: 'storico', key: 'history', Icon: History },
+  { route: 'statistiche', key: 'stats', Icon: ChartNoAxesColumn },
+  { route: 'impostazioni', key: 'settings', Icon: Settings },
 ] as const
 
 export function NavBar({ route }: { route: Route }) {
   return (
     <nav
-      aria-label="Sezioni"
+      aria-label={t.nav.label}
       className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="mx-auto flex max-w-lg">
-        {TABS.map(({ route: target, label, Icon }) => {
+        {TABS.map(({ route: target, key, Icon }) => {
           const active = target === route
           return (
             <li key={target} className="flex-1">
@@ -31,7 +32,7 @@ export function NavBar({ route }: { route: Route }) {
                 <span className={cx('rounded-full px-4 py-0.5 transition-colors', active && 'bg-primary-soft')}>
                   <Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden />
                 </span>
-                {label}
+                {t.nav[key]}
               </a>
             </li>
           )

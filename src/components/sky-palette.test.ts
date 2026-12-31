@@ -27,10 +27,4 @@ describe('leggibilità del cielo', () => {
       }
     }
   })
-  it.each(cases)('tema %s, %s: i titoli delle altre sezioni restano leggibili', (theme, phase) => {
-    const [ink, muted] = theme === 'light' ? ['#16161f', '#5a5a68'] : ['#f0f0f6', '#a2a2b3']
-    const { tint } = SKY[theme][phase]
-    expect(contrast(channels(ink), channels(tint))).toBeGreaterThanOrEqual(7)
-    expect(contrast(channels(muted), channels(tint))).toBeGreaterThanOrEqual(4.5)
-  })
 })

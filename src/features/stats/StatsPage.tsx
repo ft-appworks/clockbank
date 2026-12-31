@@ -1,24 +1,30 @@
 import { CalendarOff, CircleAlert } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
-import { Balance, Button, Card, cx, PageTitle, Section, Segmented } from '../../components/ui'
+import { PageHeader } from '../../components/Sky'
+import { Balance, Button, Card, cx, Section, Segmented } from '../../components/ui'
 import { formatBalance, formatBalanceTiny, formatDuration, type LedgerRow } from '../../domain/balance'
 import type { MonthDay } from '../../domain/holidays'
 import { holidayName } from '../../domain/holidays'
-import { absenceTotals, rowsBetween, summarize, trend, type AbsenceTotal } from '../../domain/stats'
+import { absenceTotals, plannedPeriods, rowsBetween, summarize, trend, type AbsenceTotal } from '../../domain/stats'
 import {
   addDays, formatDayMonth, formatLongDay, monthDays, monthOf, monthRange, weekdayIndex, weekStart,
   type DateKey, type MonthKey,
 } from '../../domain/time'
-import { ABSENCES, dayStatus, isAbsent, type AbsenceKind } from '../../domain/workday'
+import { absenceLabel, dayStatus, isAbsent, type AbsenceKind } from '../../domain/workday'
 import { useData } from '../../hooks/useData'
+import { t } from '../../i18n'
 import { useToday } from '../../hooks/useNow'
 import { AbsenceSheet } from '../history/AbsenceSheet'
 import { DayEditor, type EditorTarget } from '../history/DayEditor'
+import { PlannedAbsences } from './PlannedAbsences'
 import { TrendChart } from './TrendChart'
 
-const RANGES = { '30': '30 giorni', '90': '3 mesi', '365': '1 anno', all: 'Tutto' } as const
-type Range = keyof typeof RANGES
+const RANGES = ['30', '90', '365', 'all'] as const
+type Range = (typeof RANGES)[number]
+
+/** Quanti mesi avanti si può andare per segnare le assenze future. */
+const MONTHS_AHEAD = 12
 
 export function StatsPage() {
   const { days, ledger, settings, total } = useData()
@@ -28,6 +34,9 @@ export function StatsPage() {
   const [editing, setEditing] = useState<EditorTarget | null>(null)
   const [absenceFrom, setAbsenceFrom] = useState<DateKey | null>(null)
   const year = month.slice(0, 4)
+  const last = lastMonth(days, today, MONTHS_AHEAD)
+  const isFuture = month > monthOf(today)
+  const planned = useMemo(() => plannedPeriods(days, today, settings), [days, today, settings])
   const absences = Object.entries(absenceTotals(days, year, today)) as [AbsenceKind, AbsenceTotal][]
 
   const monday = weekStart(today)
@@ -42,32 +51,34 @@ export function StatsPage() {
 
   return (
     <div className="pb-4">
-      <PageTitle>Statistiche</PageTitle>
+      <PageHeader title={t.nav.stats} />
 
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Card className="col-span-2 px-5 py-4">
-          <p className="text-sm text-muted">Saldo complessivo</p>
+          <p className="text-sm text-muted">{t.stats.total}</p>
           <p data-testid="stats-total"><Balance minutes={total} className="text-4xl font-bold tracking-tight" /></p>
         </Card>
         <Card className="col-span-2 flex items-end justify-between gap-3 px-5 py-3.5">
           <div>
-            <p className="text-sm text-muted">Ore questa settimana</p>
+            <p className="text-sm text-muted">{t.stats.thisWeek}</p>
             <p className="mt-0.5 text-xl font-semibold tracking-tight">{formatDuration(week.worked)}</p>
           </div>
           <p className="text-sm whitespace-nowrap text-muted">{formatDayMonth(monday)} - {formatDayMonth(addDays(monday, 6))}</p>
         </Card>
       </div>
 
-      <Section title="Mese">
-        <MonthNav month={month} years={availableYears(days, today)} last={lastMonth(days, today)} onChange={setMonth} />
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Tile label="Ore lavorate" value={formatDuration(s.worked)} />
-          <Tile label="Giorni lavorati" value={s.days} />
-          <Tile label="Straordinari" value={<Balance minutes={s.overtime} />} />
-          <Tile label="Minuti in negativo" value={<Balance minutes={s.deficit} />} />
-          <Tile label="Saldo mensile" value={<Balance minutes={s.balance} />} />
-          <Tile label="Media giornaliera" value={s.days ? formatDuration(s.average) : '-'} />
-        </div>
+      <Section title={t.stats.month}>
+        <MonthNav month={month} years={availableYears(days, today, last)} last={last} onChange={setMonth} />
+        {!isFuture && (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
+            <Tile label={t.stats.days} value={s.days} />
+            <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
+            <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
+            <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
+            <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
+          </div>
+        )}
         <Calendar
           month={month}
           today={today}
@@ -80,37 +91,44 @@ export function StatsPage() {
             else setEditing({ newDate: date })
           }}
         />
+        <Button className="mt-3 w-full" onClick={() => setAbsenceFrom(isFuture ? from : today)}>
+          <CalendarOff size={18} aria-hidden /> {t.stats.markFuture}
+        </Button>
+        <p className="mt-2 text-center text-sm text-muted">{t.stats.tapDay}</p>
       </Section>
 
-      <Section title={`Assenze del ${year}`}>
-        {absences.length > 0 && (
-          <div className="mb-3 grid grid-cols-2 gap-3">
+      {planned.length > 0 && (
+        <Section title={t.common.planned}>
+          <PlannedAbsences periods={planned} />
+        </Section>
+      )}
+
+      {absences.length > 0 && (
+        <Section title={t.stats.absencesOf(year)}>
+          <div className="grid grid-cols-2 gap-3">
             {absences.map(([kind, total]) => (
               <Card key={kind} className="px-5 py-3.5">
-                <p className="text-sm text-muted">{ABSENCES[kind].label}</p>
+                <p className="text-sm text-muted">{absenceLabel(kind)}</p>
                 <p className="mt-0.5 text-xl font-semibold tracking-tight">{absenceText(total)}</p>
-                {total.planned > 0 && <p className="text-sm text-muted">{total.planned} in programma</p>}
+                {total.planned > 0 && <p className="text-sm text-muted">{t.stats.planned(total.planned)}</p>}
               </Card>
             ))}
           </div>
-        )}
-        <Button tone="soft" className="w-full" onClick={() => setAbsenceFrom(today)}>
-          <CalendarOff size={18} aria-hidden /> Segna assenza
-        </Button>
-      </Section>
+        </Section>
+      )}
 
-      <Section title="Andamento della banca ore">
+      <Section title={t.stats.trend}>
         <Segmented
-          label="Periodo del grafico"
+          label={t.stats.range}
           value={range}
           onChange={setRange}
-          options={(['30', '90', '365', 'all'] as const).map((value) => ({ value, label: RANGES[value] }))}
+          options={RANGES.map((value) => ({ value, label: t.stats.ranges[value] }))}
         />
         <Card className="mt-3 p-4">
           {points.length ? (
             <TrendChart points={points} />
           ) : (
-            <p className="px-2 py-10 text-center text-muted">Il grafico compare dopo la prima giornata completata.</p>
+            <p className="px-2 py-10 text-center text-muted">{t.stats.trendEmpty}</p>
           )}
         </Card>
       </Section>
@@ -123,10 +141,10 @@ export function StatsPage() {
 /** "3 giorni", "6h 00min" oppure entrambi. */
 function absenceText({ days, minutes }: AbsenceTotal): string {
   const parts = [
-    days > 0 && `${days} ${days === 1 ? 'giorno' : 'giorni'}`,
+    days > 0 && t.common.days(days),
     minutes > 0 && formatDuration(minutes),
   ].filter(Boolean)
-  return parts.join(' e ') || '0 giorni'
+  return parts.join(t.common.and) || t.common.days(0)
 }
 
 function Tile({ label, value }: { label: string; value: ReactNode }) {
@@ -149,21 +167,21 @@ function cellOf(date: DateKey, row: LedgerRow | undefined, patronSaint: MonthDay
     const holiday = holidayName(date, patronSaint)
     return holiday
       ? { tone: 'text-absence', text: '★', spoken: holiday }
-      : { tone: 'text-muted', text: '', spoken: 'nessuna timbratura' }
+      : { tone: 'text-muted', text: '', spoken: t.stats.noEntry }
   }
   const { day, result } = row
   const status = dayStatus(day, Date.now())
   if (isAbsent(day) || status === 'planned') {
-    const { label, letter } = ABSENCES[day.absence!.kind]
+    const { label, letter } = t.absences[day.absence!.kind]
     return { tone: 'bg-absence-soft text-absence', text: letter, spoken: label.toLowerCase() }
   }
   if (!result) {
     return status === 'running'
-      ? { tone: 'bg-primary-soft text-primary', text: '…', spoken: 'in corso' }
-      : { tone: 'bg-warn-soft text-warn', text: <CircleAlert size={13} aria-hidden />, spoken: 'incompleta' }
+      ? { tone: 'bg-primary-soft text-primary', text: '…', spoken: t.stats.inProgress }
+      : { tone: 'bg-warn-soft text-warn', text: <CircleAlert size={13} aria-hidden />, spoken: t.stats.incomplete }
   }
   const { balance } = result
-  if (balance === 0) return { tone: 'bg-field text-muted', text: '0', spoken: 'in pari' }
+  if (balance === 0) return { tone: 'bg-field text-muted', text: '0', spoken: t.stats.even }
   return {
     tone: balance > 0 ? 'bg-pos-soft text-pos' : 'bg-neg-soft text-neg',
     text: formatBalanceTiny(balance),
@@ -185,7 +203,7 @@ function Calendar({
   return (
     <Card className="mt-3 p-3">
       <div className="grid grid-cols-7 gap-1 text-center">
-        {['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((d, i) => (
+        {t.stats.weekInitials.map((d, i) => (
           <span key={i} className="py-1 text-xs font-semibold text-muted" aria-hidden>{d}</span>
         ))}
         {Array.from({ length: weekdayIndex(dates[0]!) }, (_, i) => <span key={`empty-${i}`} />)}
@@ -212,8 +230,8 @@ function Calendar({
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-muted">
         {([
-          ['bg-pos', 'Positivo'], ['bg-neg', 'Negativo'], ['bg-muted', 'In pari'],
-          ['bg-warn', 'Incompleta'], ['bg-absence', 'Assenza o festa'],
+          ['bg-pos', t.stats.legend.positive], ['bg-neg', t.stats.legend.negative], ['bg-muted', t.stats.legend.even],
+          ['bg-warn', t.stats.legend.incomplete], ['bg-absence', t.stats.legend.absence],
         ] as const).map(([color, label]) => (
           <li key={label} className="flex items-center gap-1.5">
             <span className={cx('size-2.5 rounded-full', color)} aria-hidden /> {label}

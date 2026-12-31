@@ -51,7 +51,7 @@ export async function openApp(
       records.forEach((r) => tx.objectStore('days').put(r))
       tx.objectStore('settings').put({
         id: 'main', schedule, patronSaint: null, background: 'sky', initialBalance: 0, theme: 'auto',
-        exitAlert: true, lastBackupAt: new Date(Date.now()).toISOString(), onboarded: true,
+        language: 'it', exitAlert: true, lastBackupAt: new Date(Date.now()).toISOString(), onboarded: true,
         calendarReminder: null, ...settings,
       })
       await new Promise((resolve) => { tx.oncomplete = resolve })

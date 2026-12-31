@@ -1,4 +1,5 @@
 import { TZDate } from '@date-fns/tz'
+import { language, locale } from '../i18n'
 
 /** Tutti gli orari mostrati e inseriti sono ora di Roma, qualunque sia il fuso del telefono. */
 export const TIME_ZONE = 'Europe/Rome'
@@ -126,33 +127,39 @@ export function monthDays(month: MonthKey): DateKey[] {
   return Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => addDays(from, i))
 }
 
-// --- Testi in italiano ---
+// --- Testi nella lingua dell'app ---
 
-function formatter(options: Intl.DateTimeFormatOptions) {
-  const f = new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', ...options })
-  return (date: DateKey) => f.format(utc(date))
+const cache = new Map<string, Intl.DateTimeFormat>()
+
+function format(date: DateKey, options: Intl.DateTimeFormatOptions): string {
+  const key = locale() + JSON.stringify(options)
+  let formatter = cache.get(key)
+  if (!formatter) cache.set(key, (formatter = new Intl.DateTimeFormat(locale(), { timeZone: 'UTC', ...options })))
+  return formatter.format(utc(date))
 }
 
-const longDay = formatter({ weekday: 'long', day: 'numeric', month: 'long' })
-const fullDay = formatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-const shortDay = formatter({ weekday: 'short', day: 'numeric', month: 'short' })
-const dayMonth = formatter({ day: 'numeric', month: 'short' })
-const weekday = formatter({ weekday: 'long' })
-const monthYear = formatter({ month: 'long', year: 'numeric' })
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const formatLongDay = (d: DateKey) =>
+  capitalize(format(d, { weekday: 'long', day: 'numeric', month: 'long' }))
+export const formatFullDay = (d: DateKey) =>
+  capitalize(format(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+export const formatShortDay = (d: DateKey) =>
+  capitalize(format(d, { weekday: 'short', day: 'numeric', month: 'short' }))
+export const formatDayMonth = (d: DateKey) => format(d, { day: 'numeric', month: 'short' })
+export const formatWeekday = (d: DateKey) => capitalize(format(d, { weekday: 'long' }))
+export const formatMonth = (m: MonthKey) =>
+  capitalize(format(`${m}-01`, { month: 'long', year: 'numeric' }))
+/** Giorno e mese ricorrenti: "29 giugno", "29 June". */
+export const formatMonthDay = (monthDay: string) =>
+  format(`2028-${monthDay}`, { day: 'numeric', month: 'long' })
 
-export const formatLongDay = (d: DateKey) => capitalize(longDay(d))
-export const formatFullDay = (d: DateKey) => capitalize(fullDay(d))
-export const formatShortDay = (d: DateKey) => capitalize(shortDay(d))
-export const formatDayMonth = (d: DateKey) => dayMonth(d)
-export const formatWeekday = (d: DateKey) => capitalize(weekday(d))
-export const formatMonth = (m: MonthKey) => capitalize(monthYear(`${m}-01`))
+/** Data dentro una frase: in italiano i giorni e i mesi sono minuscoli, in inglese no. */
+export const inSentence = (date: string) => (language() === 'it' ? date.toLowerCase() : date)
 
-export const MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
-  capitalize(
-    new Intl.DateTimeFormat('it-IT', { timeZone: 'UTC', month: 'long' }).format(
-      Date.UTC(2027, i, 1),
-    ),
-  ),
-)
+export const monthNames = () =>
+  Array.from({ length: 12 }, (_, i) =>
+    capitalize(format(`2027-${String(i + 1).padStart(2, '0')}-01`, { month: 'long' })))
+/** Da lunedì a domenica. */
+export const weekdayNames = () =>
+  Array.from({ length: 7 }, (_, i) => formatWeekday(addDays('2027-01-04', i)))

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useToast } from '../../components/Toast'
 import { instantMs, instantTime } from '../../domain/time'
 import { dayStatus, dueMinutes, targetExit } from '../../domain/workday'
+import { t } from '../../i18n'
 import { useData } from '../../hooks/useData'
 
 /** Se il telefono ha sospeso l'app, un avviso arrivato troppo tardi non serve più. */
@@ -20,7 +21,7 @@ export function ExitAlert() {
     if (at <= Date.now()) return
     const timer = setTimeout(async () => {
       if (Date.now() - at > MAX_DELAY_MS) return
-      const message = `Sono le ${instantTime(exit)}: puoi uscire`
+      const message = t.home.exitAlert(instantTime(exit))
       toast({ message, durationMs: 0 })
       navigator.vibrate?.([200, 100, 200])
       if ('Notification' in window && Notification.permission === 'granted') {

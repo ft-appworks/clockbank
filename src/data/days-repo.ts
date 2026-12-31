@@ -3,7 +3,8 @@ import {
   addDays, dateKeyOf, daysBetween, isDateKey, toInstant, type DateKey,
 } from '../domain/time'
 import { excludesTimes, resolveTimes, validateDraft, type DayDraft } from '../domain/validation'
-import { ABSENCES, dayStatus, type Absence, type WorkDay } from '../domain/workday'
+import { absenceLabel, dayStatus, type Absence, type AbsenceKind, type WorkDay } from '../domain/workday'
+import { t } from '../i18n'
 import { db, type ClockBankDb, type Settings } from './db'
 import { getSettings } from './settings-repo'
 
@@ -47,15 +48,15 @@ async function startDay(
   return store.transaction('rw', store.days, store.settings, async () => {
     const days = await activeDays(store)
     if (days.some((d) => dayStatus(d, nowMs) === 'running')) {
-      throw new PunchError("L'ingresso è già registrato.")
+      throw new PunchError(t.errors.alreadyIn)
     }
     const date = dateKeyOf(nowMs)
     const previous = days.find((d) => d.date === date) ?? null
     if (previous?.clockIn || previous?.clockOut) {
-      throw new PunchError('Per oggi esiste già una giornata: puoi modificarla dallo Storico.')
+      throw new PunchError(t.errors.dayExistsToday)
     }
     if (previous && excludesTimes(previous.absence) && !replaceAbsence) {
-      throw new PunchError(`Oggi è segnato come ${ABSENCES[previous.absence!.kind].label.toLowerCase()}.`)
+      throw new PunchError(`${t.home.markedAs(absenceLabel(previous.absence!.kind))}.`)
     }
     const saved: WorkDay = {
       ...(previous ?? blankDay(date, await getSettings(store), nowMs)),
@@ -84,10 +85,10 @@ export function punchIn(
 export async function punchOut(nowMs = Date.now(), store = db): Promise<Change> {
   return store.transaction('rw', store.days, async () => {
     const previous = (await activeDays(store)).find((d) => dayStatus(d, nowMs) === 'running')
-    if (!previous) throw new PunchError("Non c'è un turno aperto da chiudere.")
+    if (!previous) throw new PunchError(t.errors.nothingOpen)
     const clockOut = toInstant(nowMs)
     if (clockOut <= previous.clockIn!) {
-      throw new PunchError("Hai appena timbrato l'ingresso: attendi almeno un minuto.")
+      throw new PunchError(t.errors.tooSoon)
     }
     const saved = { ...previous, clockOut, updatedAt: stamp(nowMs) }
     await store.days.put(saved)
@@ -113,7 +114,7 @@ export async function saveDay(
   await store.transaction('rw', store.days, async () => {
     const others = (await activeDays(store)).filter((d) => d.date !== originalDate)
     if (others.some((d) => d.date === draft.date)) {
-      throw new PunchError('Per questa data esiste già una giornata.')
+      throw new PunchError(t.errors.dayExists)
     }
     const problem = validateDraft(draft, others, nowMs)
     if (problem) throw new PunchError(problem)
@@ -154,6 +155,7 @@ export interface AbsenceRange {
   absence: Absence
   from: DateKey
   to: DateKey
+  note?: string
 }
 
 export interface AbsenceOutcome {
@@ -164,31 +166,39 @@ export interface AbsenceOutcome {
 
 const MAX_RANGE_DAYS = 366
 
-/** Segna un periodo di assenza, saltando festività, giorni senza ore dovute e giornate esistenti. */
+/** Tipi che hanno senso anche in un giorno già libero, se lo si sceglie apposta. */
+const ALLOWED_ON_FREE_DAYS: ReadonlySet<AbsenceKind> = new Set(['riposo', 'altro'])
+
+/**
+ * Segna un periodo di assenza, saltando festività, giorni senza ore dovute e giornate esistenti.
+ * Riposo e Altro su un giorno solo si segnano comunque, anche se era già libero.
+ */
 export async function addAbsences(
-  { absence, from, to }: AbsenceRange,
+  { absence, from, to, note = '' }: AbsenceRange,
   nowMs = Date.now(),
   store = db,
 ): Promise<AbsenceOutcome> {
   if (!isDateKey(from) || !isDateKey(to) || to < from) {
-    throw new PunchError('La data finale deve seguire quella iniziale.')
+    throw new PunchError(t.errors.rangeOrder)
   }
   const length = daysBetween(from, to) + 1
-  if (length > MAX_RANGE_DAYS) throw new PunchError('Il periodo può durare al massimo un anno.')
+  if (length > MAX_RANGE_DAYS) throw new PunchError(t.errors.rangeLength)
   return store.transaction('rw', store.days, store.settings, async () => {
     const settings = await getSettings(store)
     const taken = new Set((await activeDays(store)).map((d) => d.date))
+    const chosen = length === 1 && ALLOWED_ON_FREE_DAYS.has(absence.kind)
     const outcome: AbsenceOutcome = {
       changes: [], skipped: { holidays: 0, daysOff: 0, existing: 0 },
     }
     for (let i = 0; i < length; i++) {
       const day = blankDay(addDays(from, i), settings, nowMs)
       if (taken.has(day.date)) outcome.skipped.existing++
-      else if (day.absence) outcome.skipped.holidays++
-      else if (day.targetMinutes === 0) outcome.skipped.daysOff++
+      else if (day.absence && !chosen) outcome.skipped.holidays++
+      else if (day.targetMinutes === 0 && !chosen) outcome.skipped.daysOff++
       else {
         const whole = absence.minutes === null || absence.minutes >= day.targetMinutes
         day.absence = { kind: absence.kind, minutes: whole ? null : absence.minutes }
+        day.note = note.trim()
         await store.days.put(day)
         outcome.changes.push({ saved: day, previous: null })
       }
@@ -222,5 +232,27 @@ export async function undo(change: Change, nowMs = Date.now(), store = db): Prom
         : { ...change.saved, updatedAt: stamp(nowMs), deletedAt: stamp(nowMs) },
     )
     return true
+  })
+}
+
+/** Elimina più giornate insieme; le modifiche restituite servono per annullare tutto. */
+export async function deleteDays(
+  dates: DateKey[],
+  nowMs = Date.now(),
+  store = db,
+): Promise<Change[]> {
+  return store.transaction('rw', store.days, async () => {
+    const changes: Change[] = []
+    for (const date of dates) {
+      const change = await deleteDay(date, nowMs, store)
+      if (change) changes.push(change)
+    }
+    return changes
+  })
+}
+
+export async function undoAll(changes: Change[], nowMs = Date.now(), store = db): Promise<void> {
+  await store.transaction('rw', store.days, async () => {
+    for (const change of changes) await undo(change, nowMs, store)
   })
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { t } from '../i18n'
 import { useToast } from './Toast'
 
 const CHECK_EVERY_MS = 60 * 60_000
@@ -15,9 +16,9 @@ export function UpdatePrompt() {
   useEffect(() => {
     if (!needRefresh) return
     toast({
-      message: 'È disponibile una nuova versione',
+      message: t.update.available,
       durationMs: 0,
-      action: { label: 'Aggiorna', run: () => void updateServiceWorker(true) },
+      action: { label: t.update.apply, run: () => void updateServiceWorker(true) },
     })
   }, [needRefresh, toast, updateServiceWorker])
   return null

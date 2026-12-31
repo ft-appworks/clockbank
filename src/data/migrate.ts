@@ -4,7 +4,7 @@ import type { Settings } from './db'
 
 /** Formato della versione 1.0: un solo orario per tutti i giorni e nessuna assenza. */
 export type WorkDayV1 = Omit<WorkDay, 'absence' | 'plannedEarlyMinutes'>
-export type SettingsV1 = Omit<Settings, 'schedule' | 'patronSaint' | 'background'> & {
+export type SettingsV1 = Omit<Settings, 'schedule' | 'patronSaint' | 'background' | 'language'> & {
   targetMinutes: number
   breakMinutes: number
 }

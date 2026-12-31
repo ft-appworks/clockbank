@@ -16,9 +16,10 @@ import {
   addMinutes, dateKeyOf, formatLongDay, formatShortDay, formatWeekday, instantTime, minutesBetween, timeOf, toInstant,
 } from '../../domain/time'
 import {
-  ABSENCES, dayResult, dueMinutes, expectedExit, homeState, liveShift,
+  absenceLabel, dayResult, dueMinutes, expectedExit, homeState, liveShift,
   LONG_SHIFT_MINUTES, SHORT_SHIFT_MINUTES, type WorkDay,
 } from '../../domain/workday'
+import { t } from '../../i18n'
 import { useData } from '../../hooks/useData'
 import { routeHref } from '../../hooks/useHashRoute'
 import { useNow } from '../../hooks/useNow'
@@ -66,30 +67,31 @@ export function HomePage() {
         message: message(change),
         durationMs: 10_000,
         action: {
-          label: 'Annulla',
+          label: t.common.cancel,
           run: async () => {
             lockedUntil.current = 0
             if (!(await undo(change))) {
-              toast({ message: 'La giornata è cambiata: modificala dallo Storico.' })
+              toast({ message: t.home.changed })
             }
           },
         },
       })
     } catch (error) {
       toast({
-        message: error instanceof PunchError ? error.message : 'Timbratura non salvata. Riprova.' })
+        message: error instanceof PunchError ? error.message : t.home.punchFailed,
+      })
     } finally {
       setSaving(false)
     }
   }
 
   const enter = (replaceAbsence = false) =>
-    punch(() => punchIn(Date.now(), { replaceAbsence }), ({ saved }) => `Ingresso registrato alle ${instantTime(saved.clockIn!)}`)
+    punch(() => punchIn(Date.now(), { replaceAbsence }), ({ saved }) => t.home.entered(instantTime(saved.clockIn!)))
   const leave = () =>
     punch(() => punchOut(), ({ saved }) =>
-      `Uscita alle ${instantTime(saved.clockOut!)} · ${formatBalanceShort(dayResult(saved)!.balance)}`)
+      t.home.left(instantTime(saved.clockOut!), formatBalanceShort(dayResult(saved)!.balance)))
   const leaveOnly = () =>
-    punch(() => punchOutOnly(), ({ saved }) => `Uscita registrata alle ${instantTime(saved.clockOut!)}`)
+    punch(() => punchOutOnly(), ({ saved }) => t.home.leftOnly(instantTime(saved.clockOut!)))
 
   const requestLeave = () => {
     if (!day?.clockIn || performance.now() < lockedUntil.current) return
@@ -104,19 +106,19 @@ export function HomePage() {
   const staleReminder = live && reminder?.date === day?.date && reminder?.exit !== live.exit
 
   const status = {
-    before: { text: 'Non in servizio', dot: 'bg-muted' },
+    before: { text: t.home.status.before, dot: 'bg-muted' },
     running: live?.overtimeMinutes
-      ? { text: 'In straordinario', dot: 'bg-pos' }
-      : { text: 'In servizio', dot: 'bg-primary' },
-    complete: { text: 'Giornata completata', dot: 'bg-pos' },
-    incomplete: { text: 'Da completare', dot: 'bg-warn' },
-    absent: { text: 'Assenza', dot: 'bg-absence' },
+      ? { text: t.home.status.overtime, dot: 'bg-pos' }
+      : { text: t.home.status.running, dot: 'bg-primary' },
+    complete: { text: t.home.status.complete, dot: 'bg-pos' },
+    incomplete: { text: t.home.status.incomplete, dot: 'bg-warn' },
+    absent: { text: t.home.status.absent, dot: 'bg-absence' },
   }[kind]
   const sky = settings.background === 'sky'
 
   return (
     <div className="flex min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom)-max(0.75rem,env(safe-area-inset-top)))] flex-col gap-3 pb-3 short:gap-2 short:pb-2">
-      <h1 className="sr-only">Home</h1>
+      <h1 className="sr-only">{t.nav.home}</h1>
       <HeroPanel now={now} sky={sky} sun={sunPosition(kind, due, live?.progress)}>
         {(arc) => (
           <>
@@ -128,22 +130,22 @@ export function HomePage() {
                   <span data-testid="status">{status.text}</span>
                 </p>
               </div>
-              <time className="text-lg font-semibold tabular-nums" aria-label="Ora corrente">{timeOf(now)}</time>
+              <time className="text-lg font-semibold tabular-nums" aria-label={t.home.now}>{timeOf(now)}</time>
             </header>
 
             {pending[0] ? (
               <Banner icon={<CircleAlert size={20} aria-hidden />} onClick={() => setEditing({ day: pending[0]! })}>
                 {formatShortDay(pending[0].date)}: {missingText(pending[0])}
-                {pending.length > 1 && ` (e altre ${pending.length - 1} da completare)`}
+                {pending.length > 1 && t.home.othersPending(pending.length - 1)}
               </Banner>
             ) : staleReminder ? (
               <Banner icon={<Bell size={20} aria-hidden />} onClick={() => setSheet('reminder')}>
-                L'uscita prevista è cambiata: aggiorna il calendario
+                {t.home.calendarChanged}
               </Banner>
             ) : (
               isBackupDue(days, settings.lastBackupAt, now) && (
                 <Banner icon={<ShieldCheck size={20} aria-hidden />} href={routeHref('impostazioni')}>
-                  Metti al sicuro i dati con un backup
+                  {t.home.backupDue}
                 </Banner>
               )
             )}
@@ -151,69 +153,64 @@ export function HomePage() {
             {arc}
             <section className={cx('flex flex-col items-center justify-center text-center', arc ? 'short:py-0' : 'flex-1 py-2 short:py-0')}>
               {kind === 'before' && due > 0 && (
-                <Hero label="Se entri ora esci alle" value={instantTime(hypotheticalExit)} quiet>
-                  {closedOvernight ? (
-                    <>Turno di ieri chiuso alle {instantTime(closedOvernight.clockOut!)}</>
-                  ) : (
-                    <>
-                      {formatDuration(due)} di lavoro
-                      {day?.absence?.minutes
-                        ? `, ${formatDuration(day.absence.minutes)} di ${ABSENCES[day.absence.kind].label.toLowerCase()}`
-                        : ` e ${plan.breakMinutes} min di pausa`}
-                    </>
-                  )}
+                <Hero label={t.home.ifYouEnterNow} value={instantTime(hypotheticalExit)} quiet>
+                  {closedOvernight
+                    ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!))
+                    : day?.absence?.minutes
+                      ? t.home.workAndAbsence(formatDuration(due), formatDuration(day.absence.minutes), absenceLabel(day.absence.kind))
+                      : t.home.workAndBreak(formatDuration(due), plan.breakMinutes)}
                 </Hero>
               )}
               {kind === 'before' && due === 0 && (
-                <Hero label={holiday ? 'Oggi è festa' : formatWeekday(today)} value={holiday ?? 'Libero'} word quiet>
-                  {closedOvernight ? (
-                    <>Turno di ieri chiuso alle {instantTime(closedOvernight.clockOut!)}</>
-                  ) : (
-                    'Se lavori, è tutto straordinario'
-                  )}
+                <Hero label={holiday ? t.home.holidayToday : formatWeekday(today)} value={holiday ?? t.home.free} word quiet>
+                  {closedOvernight
+                    ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!))
+                    : t.home.allOvertime}
                 </Hero>
               )}
               {live && due > 0 && (
-                <Hero label={live.earlyMark === null ? 'Uscita prevista' : 'Uscita anticipata'} value={instantTime(live.exit)}>
+                <Hero label={live.earlyMark === null ? t.home.expectedExit : t.home.earlyExit} value={instantTime(live.exit)}>
                   {live.remainingSeconds > 0 ? (
-                    <>mancano <strong className="font-semibold text-(--hero-ink) tabular-nums" data-testid="countdown">{formatCountdown(live.remainingSeconds)}</strong></>
+                    <>{t.home.remaining[0]}<strong className="font-semibold text-(--hero-ink) tabular-nums" data-testid="countdown">{formatCountdown(live.remainingSeconds)}</strong>{t.home.remaining[1]}</>
                   ) : live.overtimeMinutes > 0 ? (
-                    <strong className="font-semibold text-(--hero-pos)" data-testid="overtime">{formatBalanceShort(live.overtimeMinutes)} di straordinario</strong>
+                    <strong className="font-semibold text-(--hero-pos)" data-testid="overtime">{t.home.overtime(formatBalanceShort(live.overtimeMinutes))}</strong>
                   ) : (
-                    <strong className="font-semibold text-(--hero-ink)">Puoi uscire</strong>
+                    <strong className="font-semibold text-(--hero-ink)">{t.home.canLeave}</strong>
                   )}
                   {live.earlyMark !== null && live.overtimeMinutes === 0 && (
                     // Sui telefoni piccoli l'orario ordinario resta nel pulsante "Torna alle …".
-                    <span className="short:hidden"> · ordinaria {instantTime(live.ordinary)}</span>
+                    <span className="short:hidden">{t.home.ordinary(instantTime(live.ordinary))}</span>
                   )}
                 </Hero>
               )}
               {live && due === 0 && (
-                <Hero label="Straordinario di oggi" value={formatBalanceShort(live.overtimeMinutes)} word>
-                  Nessuna ora dovuta{plan.breakMinutes > 0 && `, pausa di ${plan.breakMinutes} min esclusa`}
+                <Hero label={t.home.overtimeToday} value={formatBalanceShort(live.overtimeMinutes)} word>
+                  {t.home.nothingDue}{plan.breakMinutes > 0 && t.home.breakExcluded(plan.breakMinutes)}
                 </Hero>
               )}
               {kind === 'complete' && day && result && (
-                <Hero label="Uscita effettiva" value={instantTime(day.clockOut!)}>
-                  {formatDuration(result.worked)} lavorate · <Balance minutes={result.balance} short plain={sky} />
+                <Hero label={t.home.actualExit} value={instantTime(day.clockOut!)}>
+                  {t.home.worked(formatDuration(result.worked))} · <Balance minutes={result.balance} short plain={sky} />
                 </Hero>
               )}
               {kind === 'incomplete' && day && (
-                <Hero label={day.clockIn ? 'Ingresso' : 'Uscita'} value={instantTime(day.clockIn ?? day.clockOut!)} quiet>
-                  {day.clockIn ? "Manca l'uscita" : "Manca l'ingresso"}: la giornata non conta nel saldo
+                <Hero label={day.clockIn ? t.common.entry : t.common.exit} value={instantTime(day.clockIn ?? day.clockOut!)} quiet>
+                  {t.home.incomplete(day.clockIn !== null)}
                 </Hero>
               )}
               {kind === 'absent' && day?.absence && result && (
-                <Hero label="Oggi" value={ABSENCES[day.absence.kind].label} word>
-                  {result.balance < 0
-                    ? `${formatDuration(result.balance)} scalate dalla banca ore`
-                    : 'Il saldo della banca ore non cambia'}
+                <Hero label={t.home.today} value={absenceLabel(day.absence.kind)} word>
+                  <span className="line-clamp-1">
+                    {day.note || (result.balance < 0
+                      ? t.home.fromTimeBank(formatDuration(result.balance))
+                      : t.home.balanceUnchanged)}
+                  </span>
                 </Hero>
               )}
               {live && due > 0 && (
                 <div
                   role="progressbar"
-                  aria-label="Avanzamento della giornata"
+                  aria-label={t.home.progress}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.floor(live.progress * 100)}
@@ -239,22 +236,22 @@ export function HomePage() {
       <div className="grid justify-items-center gap-1">
         {kind === 'before' && (
           <PunchButton className="bg-in text-white" disabled={saving} onClick={() => void enter()}>
-            <LogIn size={24} aria-hidden /> Timbra entrata
+            <LogIn size={24} aria-hidden /> {t.home.punchIn}
           </PunchButton>
         )}
         {kind === 'running' && (
           <PunchButton className="bg-out text-white" disabled={saving} onClick={requestLeave}>
-            <LogOut size={24} aria-hidden /> Timbra uscita
+            <LogOut size={24} aria-hidden /> {t.home.punchOut}
           </PunchButton>
         )}
         {kind === 'complete' && (
           <PunchButton className="bg-pos-soft text-pos" disabled>
-            <CircleCheck size={24} aria-hidden /> Giornata completata
+            <CircleCheck size={24} aria-hidden /> {t.home.dayDone}
           </PunchButton>
         )}
         {kind === 'incomplete' && day && (
           <PunchButton className="bg-primary text-primary-ink" onClick={() => setEditing({ day })}>
-            <PencilLine size={24} aria-hidden /> Completa giornata
+            <PencilLine size={24} aria-hidden /> {t.home.completeDay}
           </PunchButton>
         )}
         {kind === 'absent' && day?.absence && (
@@ -263,55 +260,55 @@ export function HomePage() {
             disabled={saving}
             onClick={() => (day.absence!.kind === 'festivita' ? void enter() : setSheet('confirm-absence'))}
           >
-            <LogIn size={24} aria-hidden /> Timbra entrata
+            <LogIn size={24} aria-hidden /> {t.home.punchIn}
           </PunchButton>
         )}
         <div className="flex flex-wrap justify-center">
           {kind === 'before' && (
             <>
-              <QuietButton onClick={() => setSheet('forgot')}>Ingresso dimenticato?</QuietButton>
-              {!day && due > 0 && <QuietButton onClick={() => setSheet('absence')}>Segna assenza</QuietButton>}
+              <QuietButton onClick={() => setSheet('forgot')}>{t.home.forgotEntry}</QuietButton>
+              {!day && due > 0 && <QuietButton onClick={() => setSheet('absence')}>{t.common.markAbsence}</QuietButton>}
             </>
           )}
           {live && due > 0 && live.remainingSeconds > 0 && (
             <QuietButton onClick={() => setSheet('reminder')}>
-              <Bell size={16} aria-hidden /> {live.earlyMark === null ? 'Aggiungi al calendario' : 'Calendario'}
+              <Bell size={16} aria-hidden /> {live.earlyMark === null ? t.home.addToCalendar : t.home.calendar}
             </QuietButton>
           )}
           {live && live.earlyMark !== null && live.overtimeMinutes === 0 && day && (
             <QuietButton onClick={() => void patchDay(day.date, { plannedEarlyMinutes: null })}>
-              <Undo2 size={16} aria-hidden /> Torna alle {instantTime(live.ordinary)}
+              <Undo2 size={16} aria-hidden /> {t.home.backTo(instantTime(live.ordinary))}
             </QuietButton>
           )}
           {((live && (live.remainingSeconds === 0 || due === 0)) || kind === 'complete' || kind === 'absent') && day && (
-            <QuietButton onClick={() => setEditing({ day })}>Modifica giornata</QuietButton>
+            <QuietButton onClick={() => setEditing({ day })}>{t.home.editDay}</QuietButton>
           )}
         </div>
       </div>
 
       <div className="grid grid-cols-3 rounded-3xl bg-card py-3 short:py-1.5">
-        <Fact label="Ingresso" value={day?.clockIn ? instantTime(day.clockIn) : '--:--'} />
+        <Fact label={t.common.entry} value={day?.clockIn ? instantTime(day.clockIn) : '--:--'} />
         {day && kind !== 'absent' ? (
           <button type="button" className="press rounded-2xl" onClick={() => setSheet('break')}>
-            <Fact label="Pausa" value={<>{day.breakMinutes} min<span className="sr-only">, modifica</span><ChevronRight size={16} className="text-muted" aria-hidden /></>} />
+            <Fact label={t.common.break} value={<>{day.breakMinutes} min<span className="sr-only">{t.home.editBreak}</span><ChevronRight size={16} className="text-muted" aria-hidden /></>} />
           </button>
         ) : (
-          <Fact label="Pausa" value={kind === 'absent' ? '-' : `${plan.breakMinutes} min`} />
+          <Fact label={t.common.break} value={kind === 'absent' ? '-' : `${plan.breakMinutes} min`} />
         )}
         {kind === 'complete' && day && due > 0 ? (
-          <Fact label="Prevista" value={instantTime(expectedExit(day)!)} />
+          <Fact label={t.home.expected} value={instantTime(expectedExit(day)!)} />
         ) : (
-          <Fact label="Uscita" value={day?.clockOut ? instantTime(day.clockOut) : '--:--'} />
+          <Fact label={t.common.exit} value={day?.clockOut ? instantTime(day.clockOut) : '--:--'} />
         )}
       </div>
 
       <div className="flex items-center justify-between gap-2 rounded-3xl bg-card py-3 pr-3 pl-5 short:py-2">
         <div>
-          <p className="text-sm text-muted">Banca ore</p>
+          <p className="text-sm text-muted">{t.common.timeBank}</p>
           <p data-testid="total"><Balance minutes={total} className="text-2xl font-bold" /></p>
         </div>
         {(kind === 'before' || kind === 'running') && due > 0 && (
-          <Button tone="soft" onClick={() => setSheet('early')}>Esci prima</Button>
+          <Button tone="soft" onClick={() => setSheet('early')}>{t.home.leaveEarly}</Button>
         )}
       </div>
 
@@ -323,18 +320,17 @@ export function HomePage() {
       {sheet === 'absence' && <AbsenceSheet from={today} onClose={() => setSheet(null)} />}
       {sheet === 'confirm-absence' && day?.absence && (
         <ConfirmSheet
-          title={`Oggi è segnato come ${ABSENCES[day.absence.kind].label.toLowerCase()}`}
-          body="Se timbri, l'assenza viene tolta e diventa una normale giornata di lavoro."
-          confirm="Timbra entrata"
+          title={t.home.markedAs(absenceLabel(day.absence.kind))}
+          body={t.home.replaceAbsence}
+          confirm={t.home.punchIn}
           onConfirm={() => void enter(true)}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet === 'forgot' && (
-        <Sheet title="Ingresso dimenticato" onClose={() => setSheet(null)}>
+        <Sheet title={t.home.forgotTitle} onClose={() => setSheet(null)}>
           <p className="text-muted">
-            Se ricordi l'orario, inserisci l'ingresso. Se stai uscendo, puoi registrare solo l'uscita e
-            completare la giornata più tardi.
+            {t.home.forgotBody}
           </p>
           <div className="mt-6 grid gap-2">
             <Button
@@ -343,17 +339,17 @@ export function HomePage() {
                 setEditing({ newDate: today })
               }}
             >
-              Inserisci l'ingresso
+              {t.home.enterEntry}
             </Button>
-            <Button tone="plain" onClick={() => void leaveOnly()}>Registra solo l'uscita adesso</Button>
+            <Button tone="plain" onClick={() => void leaveOnly()}>{t.home.exitOnly}</Button>
           </div>
         </Sheet>
       )}
       {sheet === 'confirm-short' && day?.clockIn && (
         <ConfirmSheet
-          title="Timbrare già l'uscita?"
-          body={`Hai registrato l'ingresso alle ${instantTime(day.clockIn)}, meno di mezz'ora fa.`}
-          confirm="Sì, timbra uscita"
+          title={t.home.shortTitle}
+          body={t.home.shortBody(instantTime(day.clockIn))}
+          confirm={t.home.shortConfirm}
           danger
           onConfirm={() => void leave()}
           onClose={() => setSheet(null)}
@@ -361,9 +357,9 @@ export function HomePage() {
       )}
       {sheet === 'confirm-long' && day?.clockIn && (
         <ConfirmSheet
-          title="Turno di oltre 12 ore"
-          body={`L'ingresso è delle ${instantTime(day.clockIn)}. Se hai dimenticato di timbrare l'uscita, annulla e inserisci l'orario giusto con "Modifica giornata".`}
-          confirm="Timbra uscita adesso"
+          title={t.home.longTitle}
+          body={t.home.longBody(instantTime(day.clockIn))}
+          confirm={t.home.longConfirm}
           onConfirm={() => void leave()}
           onClose={() => setSheet(null)}
         />
@@ -380,8 +376,8 @@ function sunPosition(kind: string, due: number, progress = 0): number | null {
 }
 
 function missingText({ clockIn, clockOut }: WorkDay): string {
-  if (!clockIn && !clockOut) return 'mancano gli orari'
-  return clockIn ? "manca l'uscita" : "manca l'ingresso"
+  if (!clockIn && !clockOut) return t.home.missingTimes
+  return clockIn ? t.home.missingExit : t.home.missingEntry
 }
 
 function Hero({

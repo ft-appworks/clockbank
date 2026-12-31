@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { en } from '../src/i18n/en'
+import { it as italian } from '../src/i18n/it'
 import { openApp, rome, SAMPLE, type SeedDay } from './helpers'
 
 /** Ogni test fallisce se la pagina produce errori (compresi i blocchi di sicurezza CSP). */
@@ -342,6 +344,122 @@ test('permesso a ore dallo storico: anticipa l’uscita di oggi', async ({ page 
   await expect(page.getByTestId('hero-time')).toHaveText('15:00')
 })
 
+test('dalle Statistiche: ferie nel mese successivo, elenco ed eliminazione in blocco', async ({ page }) => {
+  await openApp(page, rome('2026-12-31', '16:32'), { route: 'statistiche', settings: { initialBalance: 90 } })
+  await button(page, 'Mese successivo').click()
+  await expect(page.getByLabel('Anno', { exact: true })).toHaveValue('2027')
+  await expect(page.getByText('Ore lavorate', { exact: true })).toHaveCount(0)
+  await button(page, 'Lunedì 4 gennaio').click()
+  await page.getByLabel('Al', { exact: true }).fill('2027-01-08')
+  await page.getByLabel('Nota (facoltativa)').fill('Montagna')
+  await page.getByRole('dialog').getByRole('button', { name: 'Segna ferie' }).click()
+  const period = page.getByTestId('period')
+  await expect(period).toHaveText(/4 gen - 8 gen\s*Ferie\s*4 giorni · Montagna/)
+  await expect(page.getByTestId('stats-total')).toHaveText('+1h 30min')
+  await expect(page.getByText('Assenze del 2027')).toBeVisible()
+  await expect(button(page, 'Mercoledì 6 gennaio: Epifania')).toBeVisible()
+  await period.click()
+  await button(page, 'Elimina tutte e 4 le giornate').click()
+  await expect(period).toHaveCount(0)
+  await button(page, 'Annulla').click()
+  await expect(period).toHaveCount(1)
+})
+
+test('dalle Statistiche: riposo e altro con nota', async ({ page }) => {
+  await openApp(page, rome(DAY, '10:00'), { route: 'statistiche' })
+  await button(page, 'Segna ferie, riposi o altro').click()
+  await button(page, 'Riposo').click()
+  await page.getByLabel('Dal').fill('2027-01-23') // sabato, scelto apposta
+  await button(page, 'Segna riposo').click()
+  await expect(page.getByTestId('period')).toContainText('Sab 23 gen')
+  await button(page, 'Lunedì 25 gennaio').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Altro' }).click()
+  await page.getByLabel('Nota (facoltativa)').fill('Corso sicurezza')
+  await button(page, 'Segna altro').click()
+  await expect(page.getByTestId('period').nth(1)).toContainText('Corso sicurezza')
+  await expect(page.getByTestId('stats-total')).toHaveText('0h 00min')
+})
+
+/** Frasi italiane riconoscibili: i testi fissi e i pezzi fissi di quelli composti. */
+function italianPhrases(a: unknown, b: unknown): string[] {
+  if (typeof a === 'string') return a === b ? [] : [a]
+  if (typeof a === 'function') {
+    const parts = String(a(...Array.from({ length: a.length }, () => '§'))).split('§')
+    const other = String((b as (...x: string[]) => string)(...Array.from({ length: a.length }, () => '§')))
+    return parts.filter((p) => !other.includes(p))
+  }
+  return Object.entries(a as object).flatMap(([k, v]) => italianPhrases(v, (b as Record<string, unknown>)[k]))
+}
+
+test('inglese: si sceglie nelle Impostazioni, resta, e non lascia frasi in italiano', async ({ page }) => {
+  await openApp(page, rome(DAY, '14:32'), {
+    days: [...SAMPLE, { date: DAY, in: '08:15', early: 30 }, { date: '2027-01-20', absence: { kind: 'riposo', minutes: null } }],
+    route: 'impostazioni',
+  })
+  await button(page, 'English').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
+  await page.reload()
+
+  const contains = (text: string, phrase: string) =>
+    new RegExp(`(^|[^\\p{L}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'iu').test(text)
+  // "Data" e "Note" esistono anche in inglese: ciò che compare nel dizionario inglese non è un residuo.
+  const english = italianPhrases(en, italian).join('\n')
+  const phrases = italianPhrases(italian, en)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 3 && !contains(english, p))
+  expect(phrases.length).toBeGreaterThan(200)
+  const leftovers = async () => {
+    const text = await page.evaluate(() => [
+      document.body.innerText,
+      ...[...document.querySelectorAll('[aria-label],[placeholder]')].map(
+        (e) => `${e.getAttribute('aria-label')} ${e.getAttribute('placeholder')}`,
+      ),
+    ].join('\n'))
+    return phrases.filter((p) => contains(text, p))
+  }
+  const close = () => button(page, 'Close').click()
+  expect(await leftovers(), 'Settings').toEqual([])
+  await button(page, /Weekly schedule/).click()
+  expect(await leftovers(), 'Weekly schedule').toEqual([])
+  await close()
+  await goTo(page, 'Stats')
+  expect(await leftovers(), 'Stats').toEqual([])
+  await button(page, 'Add vacation, rest or other').click()
+  expect(await leftovers(), 'Add absence').toEqual([])
+  await close()
+  await goTo(page, 'History')
+  await page.getByTestId('day-2027-01-04').click()
+  expect(await leftovers(), 'Edit day').toEqual([])
+  await close()
+  await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Month' }).click()
+  expect(await leftovers(), 'History').toEqual([])
+  await goTo(page, 'Home')
+  await button(page, 'Leave early').click()
+  expect(await leftovers(), 'Leave early').toEqual([])
+  await close()
+  expect(await leftovers(), 'Home').toEqual([])
+  await jumpTo(page, rome(DAY, '17:15', 5))
+  await button(page, 'Clock out').click()
+  await expect(button(page, 'Day completed')).toBeVisible()
+  await expect(page.getByText('Clocked out at 17:15 · +15 min')).toBeVisible()
+  expect(await leftovers(), 'Clocked out').toEqual([])
+})
+
+test.describe('telefono in inglese', () => {
+  test.use({ locale: 'en-GB' })
+  test('primo avvio: parte in inglese e si può scegliere italiano', async ({ page }, info) => {
+    await page.clock.install({ time: rome(DAY, '08:00') })
+    await page.goto('/')
+    if (info.project.name === 'iphone') await button(page, 'Continue in the browser anyway').click()
+    await expect(button(page, 'Start')).toBeVisible()
+    await button(page, 'Italiano').click()
+    if (info.project.name === 'iphone') await button(page, 'Continua comunque nel browser').click()
+    await button(page, 'Inizia').click()
+    await expect(button(page, 'Timbra entrata')).toBeVisible()
+  })
+})
+
 test('sfondo semplice e santo patrono', async ({ page }) => {
   await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
   await button(page, 'Semplice').click()
@@ -455,7 +573,9 @@ test('Home visibile senza scorrere, anche con un avviso', async ({ page }, info)
     ['festa lavorata', rome('2027-06-02', '10:00'), [pending, holiday]],
   ]
   for (const [name, now, days] of cases) {
-    await openApp(page, now, { days })
+    // Le due lingue si alternano: ogni frase inglese lunga capita con un avviso in alto.
+    const language = cases.findIndex((c) => c[0] === name) % 2 ? 'en' : 'it'
+    await openApp(page, now, { days, settings: { language } })
     // Il secondo carattere è molto largo: copre le differenze tra un telefono e l'altro.
     for (const font of ['system-ui', 'DejaVu Sans, Verdana']) {
       await page.addStyleTag({ content: `body, button { font-family: ${font} !important }` })

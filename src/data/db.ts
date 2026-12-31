@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type { MonthDay } from '../domain/holidays'
 import { defaultSchedule, type WeekSchedule } from '../domain/schedule'
 import type { WorkDay } from '../domain/workday'
+import type { Language } from '../i18n'
 import { upgradeDay, upgradeSettings, type SettingsV1, type WorkDayV1 } from './migrate'
 
 export type Theme = 'auto' | 'light' | 'dark'
@@ -13,6 +14,7 @@ export interface Settings {
   /** Festa del patrono, "06-29". */
   patronSaint: MonthDay | null
   initialBalance: number
+  language: Language
   theme: Theme
   background: Background
   exitAlert: boolean
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   schedule: defaultSchedule(480, 45),
   patronSaint: null,
   initialBalance: 0,
+  language: 'it',
   theme: 'auto',
   background: 'sky',
   exitAlert: true,

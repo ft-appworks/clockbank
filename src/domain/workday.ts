@@ -1,8 +1,12 @@
+import { t } from '../i18n'
 import {
   addMinutes, dateKeyOf, instantDate, instantMs, minutesBetween, type DateKey, type Instant,
 } from './time'
 
-export type AbsenceKind = 'ferie' | 'permesso' | 'malattia' | 'recupero' | 'festivita'
+export const ABSENCE_KINDS = [
+  'ferie', 'permesso', 'malattia', 'recupero', 'riposo', 'altro', 'festivita',
+] as const
+export type AbsenceKind = (typeof ABSENCE_KINDS)[number]
 
 export interface Absence {
   kind: AbsenceKind
@@ -10,16 +14,10 @@ export interface Absence {
   minutes: number | null
 }
 
-export const ABSENCES: Record<
-  AbsenceKind,
-  { label: string; letter: string; hourly: boolean }
-> = {
-  ferie: { label: 'Ferie', letter: 'F', hourly: true },
-  permesso: { label: 'Permesso', letter: 'P', hourly: true },
-  malattia: { label: 'Malattia', letter: 'M', hourly: false },
-  recupero: { label: 'Recupero ore', letter: 'R', hourly: false },
-  festivita: { label: 'Festività', letter: '★', hourly: false },
-}
+/** Tipi che si possono segnare anche solo per alcune ore. */
+export const HOURLY_ABSENCES: ReadonlySet<AbsenceKind> = new Set(['ferie', 'permesso', 'altro'])
+
+export const absenceLabel = (kind: AbsenceKind) => t.absences[kind].label
 
 export interface WorkDay {
   /** Giorno di ingresso (ora di Roma). Identifica la giornata: una sola per data. */

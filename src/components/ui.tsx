@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { formatBalance, formatBalanceShort } from '../domain/balance'
+import { t } from '../i18n'
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
 
@@ -21,6 +22,7 @@ export function Balance({
 const BUTTON = {
   primary: 'bg-primary text-primary-ink',
   soft: 'bg-primary-soft text-primary',
+  card: 'bg-card text-primary',
   plain: 'bg-field text-ink',
   danger: 'bg-neg-soft text-neg',
   ghost: 'text-primary',
@@ -55,15 +57,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <header className="flex min-h-12 items-center justify-between">
-      <h1 className="text-2xl font-bold tracking-tight">{children}</h1>
-      {action}
-    </header>
-  )
-}
-
 /** Pannello dal basso basato su <dialog>: fuoco, Esc e sfondo sono gestiti dal browser. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -91,7 +84,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
           <button
             type="button"
             onClick={onClose}
-            aria-label="Chiudi"
+            aria-label={t.common.close}
             className="press -mr-1 grid size-12 shrink-0 place-items-center rounded-full bg-field text-muted"
           >
             <X size={20} />
@@ -104,7 +97,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 }
 
 export function ConfirmSheet({
-  title, body, confirm, dismiss = 'Annulla', danger, onConfirm, onClose,
+  title, body, confirm, dismiss = t.common.cancel, danger, onConfirm, onClose,
 }: {
   title: string
   body: string
@@ -190,8 +183,8 @@ export function DurationInput({
   return (
     <div role="group" aria-label={label} className="grid grid-cols-2 gap-2">
       {([
-        ['h', 'ore', hours, (v: string) => onChange(read(v, maxHours) * 60 + minutes)],
-        ['min', 'minuti', minutes, (v: string) => onChange(hours * 60 + read(v, 59))],
+        ['h', t.common.hoursField, hours, (v: string) => onChange(read(v, maxHours) * 60 + minutes)],
+        ['min', t.common.minutesField, minutes, (v: string) => onChange(hours * 60 + read(v, 59))],
       ] as const).map(([unit, name, current, set]) => (
         <div key={unit} className="relative">
           <input
@@ -240,7 +233,7 @@ export function DurationPicker({
             {format(p)}
           </Chip>
         ))}
-        <Chip className="flex-[1.3]" active={custom} onClick={() => onCustom(true)}>Altro</Chip>
+        <Chip className="flex-[1.3]" active={custom} onClick={() => onCustom(true)}>{t.common.other}</Chip>
       </div>
       {custom && (
         <div className="mt-2">

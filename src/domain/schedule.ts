@@ -10,13 +10,9 @@ export interface DaySchedule {
 /** Sette giorni, da lunedì a domenica. */
 export type WeekSchedule = DaySchedule[]
 
-export const WEEKDAYS = [
-  'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica',
-] as const
-
 /** Dal lunedì al venerdì gli stessi valori; nel fine settimana nessuna ora dovuta. */
 export function defaultSchedule(targetMinutes: number, breakMinutes: number): WeekSchedule {
-  return WEEKDAYS.map((_, i) =>
+  return Array.from({ length: 7 }, (_, i) =>
     i < 5 ? { targetMinutes, breakMinutes } : { targetMinutes: 0, breakMinutes: 0 },
   )
 }

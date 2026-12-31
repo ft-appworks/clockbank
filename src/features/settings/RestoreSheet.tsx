@@ -5,9 +5,8 @@ import {
   BackupError, parseBackup, previewRestore, restoreBackup, undoRestore,
   type Backup, type RestoreMode, type RestorePreview,
 } from '../../data/backup'
-import { dateKeyOf, formatFullDay } from '../../domain/time'
-
-const count = (n: number) => `${n} ${n === 1 ? 'giornata' : 'giornate'}`
+import { dateKeyOf, formatFullDay, inSentence } from '../../domain/time'
+import { t } from '../../i18n'
 
 export function RestoreSheet({ file, onClose }: { file: File; onClose: () => void }) {
   const toast = useToast()
@@ -23,7 +22,7 @@ export function RestoreSheet({ file, onClose }: { file: File; onClose: () => voi
         const preview = await previewRestore(backup)
         if (!cancelled) setLoaded({ backup, preview })
       } catch (e) {
-        if (!cancelled) setError(e instanceof BackupError ? e.message : 'Il file non si riesce a leggere.')
+        if (!cancelled) setError(e instanceof BackupError ? e.message : t.restore.unreadable)
       }
     })()
     return () => {
@@ -37,13 +36,13 @@ export function RestoreSheet({ file, onClose }: { file: File; onClose: () => voi
     try {
       await restoreBackup(loaded.backup, mode)
       toast({
-        message: 'Dati ripristinati',
+        message: t.restore.restored,
         durationMs: 10_000,
-        action: { label: 'Annulla', run: () => void undoRestore() },
+        action: { label: t.common.cancel, run: () => void undoRestore() },
       })
       onClose()
     } catch {
-      setError('Ripristino non riuscito: i dati sul telefono sono rimasti quelli di prima.')
+      setError(t.restore.failed)
       setBusy(false)
     }
   }
@@ -52,42 +51,42 @@ export function RestoreSheet({ file, onClose }: { file: File; onClose: () => voi
   const isEmpty = loaded?.preview.onDevice === 0
 
   return (
-    <Sheet title="Ripristina backup" onClose={onClose}>
+    <Sheet title={t.restore.title} onClose={onClose}>
       {error ? (
         <p role="alert" className="rounded-2xl bg-neg-soft px-4 py-3 font-medium text-neg">{error}</p>
       ) : !loaded ? (
-        <p className="py-6 text-muted">Lettura del file…</p>
+        <p className="py-6 text-muted">{t.restore.reading}</p>
       ) : (
         <>
           <p className="text-muted">
-            Backup di {formatFullDay(dateKeyOf(Date.parse(loaded.backup.exportedAt))).toLowerCase()} con{' '}
-            {count(loaded.preview.inBackup)}.{' '}
-            {isEmpty
-              ? 'Verranno ripristinate anche le impostazioni e il saldo iniziale.'
-              : `Sul telefono ora ce ne sono ${loaded.preview.onDevice}.`}
+            {t.restore.summary(
+              inSentence(formatFullDay(dateKeyOf(Date.parse(loaded.backup.exportedAt)))),
+              loaded.preview.inBackup,
+            )}
+            {isEmpty ? t.restore.withSettings : t.restore.onDevice(loaded.preview.onDevice)}
           </p>
           {isEmpty ? (
             <Button className="mt-5 w-full" disabled={busy} onClick={() => void restore('replace')}>
-              Ripristina
+              {t.restore.restore}
             </Button>
           ) : (
           <div className="mt-5 grid gap-4">
             <div>
               <Button className="w-full" disabled={busy || loaded.preview.mergeChanges === 0} onClick={() => void restore('merge')}>
-                Unisci
+                {t.restore.merge}
               </Button>
               <p className="mt-1.5 px-1 text-sm text-muted">
                 {loaded.preview.mergeChanges === 0
-                  ? 'Non c\'è nulla di nuovo da unire.'
-                  : `Aggiorna ${count(loaded.preview.mergeChanges)}. Per ogni data vince la modifica più recente; le impostazioni non cambiano.`}
+                  ? t.restore.nothingToMerge
+                  : t.restore.mergeHint(loaded.preview.mergeChanges)}
               </p>
             </div>
             <div>
               <Button tone="danger" className="w-full" disabled={busy} onClick={() => void restore('replace')}>
-                Sostituisci tutto
+                {t.restore.replace}
               </Button>
               <p className="mt-1.5 px-1 text-sm text-muted">
-                Elimina i dati presenti e riporta l'app esattamente al backup, impostazioni comprese.
+                {t.restore.replaceHint}
               </p>
             </div>
           </div>
@@ -106,7 +105,7 @@ export function useRestorePicker() {
       <input
         type="file"
         accept=".json,application/json"
-        aria-label="Scegli il file di backup"
+        aria-label={t.restore.choose}
         className="sr-only"
         onChange={(e) => {
           setFile(e.target.files?.[0] ?? null)

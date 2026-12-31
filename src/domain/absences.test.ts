@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildLedger, totalBalance } from './balance'
 import { easter, holidayName } from './holidays'
 import { dayDefaults, defaultSchedule } from './schedule'
-import { absenceTotals, summarize } from './stats'
+import { absenceTotals, plannedPeriods, summarize } from './stats'
 import { skyPhase, sunTimes } from './sun'
 import { instantTime, romeInstant, timeOf } from './time'
 import { validateDraft, type DayDraft } from './validation'
@@ -22,7 +22,7 @@ const whole = (kind: NonNullable<WorkDay['absence']>['kind']) => ({ absence: { k
 
 describe('assenze e banca ore', () => {
   it('ferie, permesso e malattia non toccano il saldo, il recupero lo scala', () => {
-    for (const kind of ['ferie', 'permesso', 'malattia', 'festivita'] as const) {
+    for (const kind of ['ferie', 'permesso', 'malattia', 'riposo', 'altro', 'festivita'] as const) {
       expect(dayResult(day('2027-01-11', null, null, whole(kind)))?.balance).toBe(0)
     }
     const ledger = buildLedger([day('2027-01-11', null, null, whole('recupero'))], 600, '2027-01-11')
@@ -156,5 +156,34 @@ describe('validazione delle assenze', () => {
     const result = validateDraft(draft(patch), [], now)
     if (expected) expect(result).toMatch(expected)
     else expect(result).toBeNull()
+  })
+})
+
+describe('periodi in programma', () => {
+  const settings = { schedule: defaultSchedule(480, 45), patronSaint: null }
+  const mark = (dates: string[], kind: 'ferie' | 'riposo' | 'altro' = 'ferie', extra: Partial<WorkDay> = {}) =>
+    dates.map((date) => day(date, null, null, { ...whole(kind), ...extra }))
+  const spans = (days: WorkDay[], today = '2026-12-31') =>
+    plannedPeriods(days, today, settings).map((p) => `${p.absence.kind} ${p.dates[0]} ${p.dates.at(-1)} ${p.dates.length}`)
+
+  it('unisce i giorni separati solo da festivi e fine settimana', () => {
+    // Il 6 è l'Epifania; il 9 e il 10 sono sabato e domenica.
+    expect(spans(mark(['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-01-11']))).toEqual([
+      'ferie 2027-01-04 2027-01-11 5',
+    ])
+  })
+  it('separa tipi, note e buchi lavorativi, e ignora il passato', () => {
+    const days = [
+      ...mark(['2026-12-30', '2027-01-04', '2027-01-05']),
+      ...mark(['2027-01-07'], 'riposo'),
+      ...mark(['2027-01-08'], 'altro', { note: 'Corso' }),
+      ...mark(['2027-01-11'], 'altro', { note: 'Visita' }),
+      ...mark(['2027-01-13', '2027-01-15']),
+    ]
+    expect(spans(days)).toEqual([
+      'ferie 2027-01-04 2027-01-05 2', 'riposo 2027-01-07 2027-01-07 1', 'altro 2027-01-08 2027-01-08 1',
+      'altro 2027-01-11 2027-01-11 1', 'ferie 2027-01-13 2027-01-13 1', 'ferie 2027-01-15 2027-01-15 1',
+    ])
+    expect(spans(days, '2027-01-14')).toEqual(['ferie 2027-01-15 2027-01-15 1'])
   })
 })

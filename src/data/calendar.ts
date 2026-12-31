@@ -1,6 +1,6 @@
 import { addMinutes, type Instant } from '../domain/time'
+import { t } from '../i18n'
 
-const TITLE = 'Uscita dal lavoro'
 const compact = (instant: Instant) => `${instant.replace(/[-:Z]/g, '')}00Z`
 
 /** Evento di 5 minuti con avviso all'orario di uscita. */
@@ -14,11 +14,11 @@ export function exitIcs(date: string, exit: Instant, nowMs = Date.now()): string
     `DTSTAMP:${new Date(nowMs).toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
     `DTSTART:${compact(exit)}`,
     `DTEND:${compact(addMinutes(exit, 5))}`,
-    `SUMMARY:${TITLE}`,
+    `SUMMARY:${t.reminder.eventTitle}`,
     'TRANSP:TRANSPARENT',
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${TITLE}`,
+    `DESCRIPTION:${t.reminder.eventTitle}`,
     'TRIGGER:PT0S',
     'END:VALARM',
     'END:VEVENT',
@@ -30,7 +30,7 @@ export function exitIcs(date: string, exit: Instant, nowMs = Date.now()): string
 export function googleCalendarUrl(exit: Instant): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: TITLE,
+    text: t.reminder.eventTitle,
     dates: `${compact(exit)}/${compact(addMinutes(exit, 5))}`,
   })
   return `https://calendar.google.com/calendar/render?${params}`

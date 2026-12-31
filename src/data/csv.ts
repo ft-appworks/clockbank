@@ -1,13 +1,8 @@
 import type { LedgerRow } from '../domain/balance'
 import { formatDuration } from '../domain/balance'
 import { formatWeekday, instantTime } from '../domain/time'
-import { ABSENCES, isAbsent } from '../domain/workday'
-
-const HEADER = [
-  'Data', 'Giorno', 'Ingresso', 'Uscita', 'Pausa (min)', 'Ore dovute (min)', 'Assenza', 'Assenza (min)',
-  'Ore lavorate',
-  'Minuti lavorati', 'Saldo giornata (min)', 'Saldo progressivo (min)', 'Stato', 'Note',
-]
+import { absenceLabel, isAbsent } from '../domain/workday'
+import { t } from '../i18n'
 
 function cell(value: string | number): string {
   if (typeof value === 'number') return String(value)
@@ -25,14 +20,16 @@ export function toCsv(ledger: LedgerRow[]): string {
     day.clockOut ? instantTime(day.clockOut) : '',
     day.breakMinutes,
     day.targetMinutes,
-    day.absence ? ABSENCES[day.absence.kind].label : '',
-    day.absence ? (day.absence.minutes ?? 'Giornata intera') : '',
+    day.absence ? absenceLabel(day.absence.kind) : '',
+    day.absence ? (day.absence.minutes ?? t.common.wholeDay) : '',
     result ? formatDuration(result.worked) : '',
     result ? result.worked : '',
     result ? result.balance : '',
     result ? running : '',
-    isAbsent(day) ? (result ? 'Assenza' : 'Programmata') : result ? 'Completa' : 'Incompleta',
+    isAbsent(day)
+      ? (result ? t.csv.absent : t.csv.planned)
+      : (result ? t.csv.complete : t.csv.incomplete),
     day.note,
   ])
-  return `\uFEFF${[HEADER, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')}\r\n`
+  return `\uFEFF${[t.csv.header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')}\r\n`
 }

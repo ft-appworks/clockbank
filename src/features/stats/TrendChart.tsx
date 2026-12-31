@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { Balance } from '../../components/ui'
 import { formatBalance, formatBalanceShort } from '../../domain/balance'
 import type { TrendPoint } from '../../domain/stats'
+import { t } from '../../i18n'
 import { daysBetween, formatDayMonth, formatShortDay } from '../../domain/time'
 
 const HEIGHT = 200
@@ -78,7 +79,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         viewBox={`0 0 ${width} ${HEIGHT}`}
         role="img"
         tabIndex={0}
-        aria-label={`Andamento della banca ore dal ${formatDayMonth(first.date)} al ${formatDayMonth(last.date)}: da ${formatBalance(first.balance)} a ${formatBalance(last.balance)}`}
+        aria-label={t.stats.trendLabel(formatDayMonth(first.date), formatDayMonth(last.date), formatBalance(first.balance), formatBalance(last.balance))}
         className="block touch-pan-y rounded-xl"
         onPointerDown={pick}
         onPointerMove={pick}
@@ -86,10 +87,10 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
       >
-        {scale.map((t) => (
-          <g key={t}>
-            <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--axis)' : 'var(--line)'} />
-            <text x={PAD.left - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--muted)" className="tabular-nums">{tickLabel(t)}</text>
+        {scale.map((tick) => (
+          <g key={tick}>
+            <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? 'var(--axis)' : 'var(--line)'} />
+            <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="12" fill="var(--muted)" className="tabular-nums">{tickLabel(tick)}</text>
           </g>
         ))}
         <path d={area} fill="var(--primary)" opacity="0.1" />
@@ -119,21 +120,21 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         </div>
       )}
       <details className="mt-2">
-        <summary className="flex min-h-11 items-center text-sm font-semibold text-primary">Mostra come tabella</summary>
+        <summary className="flex min-h-11 items-center text-sm font-semibold text-primary">{t.stats.asTable}</summary>
         <div className="max-h-64 overflow-y-auto">
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-muted">
-                <th className="py-1.5 text-left font-medium">Giorno</th>
-                <th className="text-right font-medium">Giornata</th>
-                <th className="text-right font-medium">Saldo</th>
+                <th className="py-1.5 text-left font-medium">{t.stats.tableDay}</th>
+                <th className="text-right font-medium">{t.stats.tableChange}</th>
+                <th className="text-right font-medium">{t.stats.tableBalance}</th>
               </tr>
             </thead>
             <tbody>
               {[...points].reverse().map((p) => (
                 <tr key={p.date} className="border-t border-line">
                   <td className="py-1.5">{formatShortDay(p.date)}</td>
-                  <td className="text-right">{p.change === null ? 'inizio' : <Balance minutes={p.change} short />}</td>
+                  <td className="text-right">{p.change === null ? t.stats.start : <Balance minutes={p.change} short />}</td>
                   <td className="text-right"><Balance minutes={p.balance} /></td>
                 </tr>
               ))}

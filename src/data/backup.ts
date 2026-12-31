@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { dateKeyOf, instantDate, instantMs, isDateKey } from '../domain/time'
 import { excludesTimes, LIMITS } from '../domain/validation'
-import type { WorkDay } from '../domain/workday'
+import { ABSENCE_KINDS, type WorkDay } from '../domain/workday'
+import { t } from '../i18n'
 import { db, type Settings } from './db'
 import { upgradeDay, upgradeSettings } from './migrate'
 import { getSettings, updateSettings } from './settings-repo'
@@ -9,7 +10,7 @@ import { getSettings, updateSettings } from './settings-repo'
 // Niente codice generato al volo: lo vieta la Content Security Policy dell'app.
 z.config({ jitless: true })
 
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 
 const instant = z
   .string()
@@ -44,7 +45,7 @@ const dayV2 = dayFields
   .extend({
     absence: z
       .object({
-        kind: z.enum(['ferie', 'permesso', 'malattia', 'recupero', 'festivita']),
+        kind: z.enum(ABSENCE_KINDS),
         minutes: z.number().int().min(1).max(LIMITS.target).nullable(),
       })
       .nullable(),
@@ -71,32 +72,34 @@ const backupV1 = z.object({
   days: z.array(dayV1).refine(uniqueDates),
 })
 
-const backupV2 = z.object({
+/** La 3 aggiunge lingua, riposo e altro: ogni file della 2 è valido anche qui. */
+const backupV3 = z.object({
   ...envelope,
-  version: z.literal(2),
+  version: z.union([z.literal(2), z.literal(3)]),
   settings: commonSettings.extend({
     schedule: z
       .array(z.object({ targetMinutes: minutes(LIMITS.target), breakMinutes: minutes(LIMITS.break) }))
       .length(7),
     patronSaint: z.string().regex(/^\d{2}-\d{2}$/).nullable(),
     background: z.enum(['sky', 'plain']),
+    language: z.enum(['it', 'en']).optional(),
   }),
   days: z.array(dayV2).refine(uniqueDates),
 })
 
-export type Backup = z.infer<typeof backupV2>
+export type Backup = z.infer<typeof backupV3>
 export type RestoreMode = 'replace' | 'merge'
 
 export class BackupError extends Error {}
 
 export async function createBackup(nowMs = Date.now(), store = db): Promise<Backup> {
-  const { schedule, patronSaint, background, initialBalance, theme, exitAlert } =
+  const { schedule, patronSaint, background, language, initialBalance, theme, exitAlert } =
     await getSettings(store)
   return {
     app: 'clockbank',
     version: BACKUP_VERSION,
     exportedAt: new Date(nowMs).toISOString(),
-    settings: { schedule, patronSaint, background, initialBalance, theme, exitAlert },
+    settings: { schedule, patronSaint, background, language, initialBalance, theme, exitAlert },
     days: await store.days.toArray(),
   }
 }
@@ -111,26 +114,26 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new BackupError('Il file non è un backup leggibile.')
+    throw new BackupError(t.errors.backupUnreadable)
   }
   const version = (raw as { version?: unknown } | null)?.version
   if (typeof version === 'number' && version > BACKUP_VERSION) {
-    throw new BackupError("Il backup viene da una versione più recente: aggiorna prima l'app.")
+    throw new BackupError(t.errors.backupNewer)
   }
   if (version === 1) {
     const old = backupV1.safeParse(raw)
     if (old.success) {
       return {
         ...old.data,
-        version: 2,
+        version: BACKUP_VERSION,
         settings: upgradeSettings(old.data.settings),
         days: old.data.days.map(upgradeDay),
       }
     }
   }
-  const parsed = backupV2.safeParse(raw)
+  const parsed = backupV3.safeParse(raw)
   if (!parsed.success) {
-    throw new BackupError('Il file non è un backup di ClockBank valido, oppure è danneggiato.')
+    throw new BackupError(t.errors.backupInvalid)
   }
   return parsed.data
 }
@@ -179,7 +182,14 @@ export async function restoreBackup(
       await store.days.clear()
       await store.days.bulkPut(backup.days)
       await updateSettings(
-        { ...backup.settings, lastBackupAt: backup.exportedAt, onboarded: true, calendarReminder: null },
+        {
+          ...backup.settings,
+          // I backup precedenti alle lingue non la indicano: resta quella in uso.
+          language: backup.settings.language ?? settings.language,
+          lastBackupAt: backup.exportedAt,
+          onboarded: true,
+          calendarReminder: null,
+        },
         store,
       )
     } else {

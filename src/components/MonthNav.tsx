@@ -1,14 +1,18 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { addMonths, MONTH_NAMES, type DateKey, type MonthKey } from '../domain/time'
+import { addMonths, monthNames, monthOf, type DateKey, type MonthKey } from '../domain/time'
 import type { WorkDay } from '../domain/workday'
+import { t } from '../i18n'
 
-/** Ultimo mese raggiungibile: quello corrente, o oltre se ci sono assenze programmate. */
-export function lastMonth(days: WorkDay[], today: DateKey): MonthKey {
-  return days.reduce((last, d) => (d.date > last ? d.date : last), today).slice(0, 7)
+/**
+ * Ultimo mese raggiungibile: quello corrente più `ahead`, o oltre se ci sono assenze programmate.
+ * Le Statistiche guardano avanti di un anno, così si possono segnare le ferie future.
+ */
+export function lastMonth(days: WorkDay[], today: DateKey, ahead = 0): MonthKey {
+  return days.reduce((last, d) => (monthOf(d.date) > last ? monthOf(d.date) : last), addMonths(monthOf(today), ahead))
 }
 
-export function availableYears(days: WorkDay[], today: DateKey): number[] {
-  const years = days.map((d) => Number(d.date.slice(0, 4))).concat(Number(today.slice(0, 4)))
+export function availableYears(days: WorkDay[], today: DateKey, last: MonthKey): number[] {
+  const years = [...days.map((d) => d.date), today, last].map((d) => Number(d.slice(0, 4)))
   const first = Math.min(...years)
   return Array.from({ length: Math.max(...years) - first + 1 }, (_, i) => first + i).reverse()
 }
@@ -33,20 +37,20 @@ export function MonthNav({
   const select = 'min-h-12 w-full appearance-none rounded-2xl bg-card px-3 text-center font-semibold text-ink'
   return (
     <div className="flex gap-2">
-      <button type="button" className={arrow} disabled={!inRange(previous)} onClick={() => onChange(previous)} aria-label={yearOnly ? 'Anno precedente' : 'Mese precedente'}>
+      <button type="button" className={arrow} disabled={!inRange(previous)} onClick={() => onChange(previous)} aria-label={yearOnly ? t.month.previousYear : t.month.previousMonth}>
         <ChevronLeft size={20} aria-hidden />
       </button>
       {!yearOnly && (
-        <select aria-label="Mese" className={select} value={number} onChange={(e) => onChange(`${year}-${e.target.value}`)}>
-          {MONTH_NAMES.map((name, i) => (
+        <select aria-label={t.month.month} className={select} value={number} onChange={(e) => onChange(`${year}-${e.target.value}`)}>
+          {monthNames().map((name, i) => (
             <option key={name} value={String(i + 1).padStart(2, '0')}>{name}</option>
           ))}
         </select>
       )}
-      <select aria-label="Anno" className={select} value={year} onChange={(e) => onChange(`${e.target.value}-${number}`)}>
+      <select aria-label={t.month.year} className={select} value={year} onChange={(e) => onChange(`${e.target.value}-${number}`)}>
         {years.map((y) => <option key={y} value={y}>{y}</option>)}
       </select>
-      <button type="button" className={arrow} disabled={nextDisabled} onClick={() => onChange(next)} aria-label={yearOnly ? 'Anno successivo' : 'Mese successivo'}>
+      <button type="button" className={arrow} disabled={nextDisabled} onClick={() => onChange(next)} aria-label={yearOnly ? t.month.nextYear : t.month.nextMonth}>
         <ChevronRight size={20} aria-hidden />
       </button>
     </div>

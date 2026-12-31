@@ -13,7 +13,8 @@ import {
 import {
   excludesTimes, MAX_NOTE, resolveTimes, validateDraft, type DayDraft,
 } from '../../domain/validation'
-import { ABSENCES, dayResult, type AbsenceKind, type WorkDay } from '../../domain/workday'
+import { ABSENCE_KINDS, absenceLabel, dayResult, HOURLY_ABSENCES, type AbsenceKind, type WorkDay } from '../../domain/workday'
+import { t } from '../../i18n'
 import { useData } from '../../hooks/useData'
 
 export type EditorTarget = { day: WorkDay } | { newDate: DateKey }
@@ -95,10 +96,10 @@ function EditorForm({
     setSaving(true)
     try {
       await saveDay(draft, original?.date ?? null)
-      toast({ message: 'Giornata salvata' })
+      toast({ message: t.editor.saved })
       onClose()
     } catch (error) {
-      setFailure(error instanceof PunchError ? error.message : 'Salvataggio non riuscito. Riprova.')
+      setFailure(error instanceof PunchError ? error.message : t.common.saveFailed)
       setSaving(false)
     }
   }
@@ -109,14 +110,14 @@ function EditorForm({
     onClose()
     if (!change) return
     toast({
-      message: 'Giornata eliminata',
+      message: t.editor.deleted,
       durationMs: 10_000,
-      action: { label: 'Annulla', run: () => void undo(change) },
+      action: { label: t.common.cancel, run: () => void undo(change) },
     })
   }
 
   return (
-    <Sheet title={original ? formatFullDay(original.date) : 'Aggiungi giornata'} onClose={onClose}>
+    <Sheet title={original ? formatFullDay(original.date) : t.history.addDay} onClose={onClose}>
       <form
         className="grid gap-4"
         onSubmit={(e) => {
@@ -124,7 +125,7 @@ function EditorForm({
           void save()
         }}
       >
-        <Field label="Data">
+        <Field label={t.editor.date}>
           <input
             type="date"
             className="field"
@@ -136,16 +137,16 @@ function EditorForm({
 
         {existing && (
           <div className="rounded-2xl bg-warn-soft p-4 text-sm text-warn">
-            <p className="font-medium">Per questa data esiste già una giornata.</p>
+            <p className="font-medium">{t.editor.exists}</p>
             {!original && (
               <button type="button" className="mt-1 min-h-11 font-semibold underline underline-offset-4" onClick={() => onOpen(existing)}>
-                Apri la giornata esistente
+                {t.editor.openExisting}
               </button>
             )}
           </div>
         )}
 
-        <Field label="Tipo di giornata">
+        <Field label={t.editor.type}>
           <select
             className="field"
             value={absence?.kind ?? 'lavoro'}
@@ -154,24 +155,24 @@ function EditorForm({
               change({ absence: kind === 'lavoro' ? null : { kind, minutes: null } })
             }}
           >
-            <option value="lavoro">Lavoro</option>
-            {(Object.keys(ABSENCES) as AbsenceKind[]).map((kind) => (
-              <option key={kind} value={kind}>{ABSENCES[kind].label}</option>
+            <option value="lavoro">{t.editor.work}</option>
+            {ABSENCE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>{absenceLabel(kind)}</option>
             ))}
           </select>
         </Field>
 
-        {absence && ABSENCES[absence.kind].hourly && (
+        {absence && HOURLY_ABSENCES.has(absence.kind) && (
           <div className="grid gap-2">
             <Segmented
-              label="Durata dell'assenza"
+              label={t.editor.duration}
               value={absence.minutes === null ? 'day' : 'hours'}
               onChange={(v) => change({ absence: { ...absence, minutes: v === 'day' ? null : 120 } })}
-              options={[{ value: 'day', label: 'Giornata intera' }, { value: 'hours', label: 'A ore' }]}
+              options={[{ value: 'day', label: t.common.wholeDay }, { value: 'hours', label: t.common.byHours }]}
             />
             {absence.minutes !== null && (
               <DurationInput
-                label={`Ore di ${ABSENCES[absence.kind].label.toLowerCase()}`}
+                label={t.editor.hoursOf(absenceLabel(absence.kind))}
                 value={absence.minutes}
                 onChange={(minutes) => change({ absence: { ...absence, minutes } })}
               />
@@ -181,18 +182,18 @@ function EditorForm({
 
         {!allDayOff && (<>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Ingresso">
+          <Field label={t.common.entry}>
             <input type="time" className="field" value={draft.inTime} onChange={(e) => change({ inTime: e.target.value })} />
           </Field>
-          <Field label="Uscita" hint={nextDay && '+1 giorno'}>
+          <Field label={t.common.exit} hint={nextDay && t.editor.nextDay}>
             <input type="time" className="field" value={draft.outTime} onChange={(e) => change({ outTime: e.target.value })} />
           </Field>
         </div>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Pausa pranzo (minuti)</p>
+          <p className="mb-1.5 text-sm font-medium text-muted">{t.editor.breakMinutes}</p>
           <DurationPicker
-            label="Pausa pranzo"
+            label={t.common.lunchBreak}
             presets={BREAK_PRESETS}
             format={String}
             value={draft.breakMinutes}
@@ -206,9 +207,9 @@ function EditorForm({
 
         {absence?.kind !== 'festivita' && (
         <div>
-          <p className="mb-1.5 text-sm font-medium text-muted">Ore dovute</p>
+          <p className="mb-1.5 text-sm font-medium text-muted">{t.common.dueHours}</p>
           <DurationPicker
-            label="Ore dovute"
+            label={t.common.dueHours}
             presets={TARGET_PRESETS}
             format={(m) => (m ? `${m / 60}h` : '0')}
             value={draft.targetMinutes}
@@ -217,12 +218,12 @@ function EditorForm({
             onChange={(targetMinutes) => change({ targetMinutes })}
           />
           {!absence && (
-            <p className="mt-1.5 text-sm text-muted">4h per mezza giornata, 0 se tutto il lavoro è straordinario.</p>
+            <p className="mt-1.5 text-sm text-muted">{t.editor.dueHint}</p>
           )}
         </div>
         )}
 
-        <Field label="Note">
+        <Field label={t.common.note}>
           <textarea
             className="field min-h-20 resize-none py-3"
             rows={2}
@@ -236,9 +237,9 @@ function EditorForm({
           {result ? (
             <div className="flex items-center justify-between rounded-2xl bg-field px-4 py-3">
               {allDayOff ? (
-                <span>{result.balance ? 'Dalla banca ore' : 'La banca ore non cambia'}</span>
+                <span>{result.balance ? t.editor.fromTimeBank : t.editor.unchanged}</span>
               ) : (
-                <span>Lavorato <strong>{formatDuration(result.worked)}</strong></span>
+                <span>{t.editor.worked[0]}<strong>{formatDuration(result.worked)}</strong>{t.editor.worked[1]}</span>
               )}
               <Balance minutes={result.balance} short className="text-lg" />
             </div>
@@ -247,7 +248,7 @@ function EditorForm({
           ) : (
             !problem && (
               <p className="rounded-2xl bg-field px-4 py-3 text-muted">
-                Finché mancano gli orari la giornata non conta nel saldo.
+                {t.editor.untilTimes}
               </p>
             )
           )}
@@ -256,10 +257,10 @@ function EditorForm({
         <div className="flex gap-2">
           {original && (
             <Button tone="danger" onClick={() => void remove()}>
-              <Trash2 size={18} aria-hidden /> Elimina
+              <Trash2 size={18} aria-hidden /> {t.editor.delete}
             </Button>
           )}
-          <Button type="submit" className="flex-1" disabled={saving || Boolean(existing)}>Salva</Button>
+          <Button type="submit" className="flex-1" disabled={saving || Boolean(existing)}>{t.common.save}</Button>
         </div>
       </form>
     </Sheet>

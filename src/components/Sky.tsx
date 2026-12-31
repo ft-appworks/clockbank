@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { skyPhase, sunTimes, type SkyPhase } from '../domain/sun'
 import { dateKeyOf } from '../domain/time'
+import { useData } from '../hooks/useData'
+import { useNow } from '../hooks/useNow'
 import { useIsDark } from '../hooks/useTheme'
 import { SKY } from './sky-palette'
 import { cx } from './ui'
@@ -85,30 +87,54 @@ function SunArc({ phase, position, dark }: { phase: SkyPhase; position: number; 
   )
 }
 
+const CLOUD_BOX = '0 -2 124 48'
+const CLOUD =
+  'M20 44a15 15 0 0 1-1-30 22 22 0 0 1 42-4 17 17 0 0 1 28 9 13 13 0 0 1 11 25Z'
+const cloudOpacity = (dark: boolean) => (dark ? 0.09 : 0.5)
+
 function Clouds({ dark }: { dark: boolean }) {
   return (
-    <div aria-hidden className="absolute inset-0" style={{ opacity: dark ? 0.09 : 0.5 }}>
+    <div aria-hidden className="absolute inset-0" style={{ opacity: cloudOpacity(dark) }}>
       {[
         'top-[13%] left-[56%] w-32',
         'top-[40%] left-[-7%] w-24 [animation-duration:110s]',
         'top-[34%] left-[84%] w-28 [animation-duration:140s]',
       ].map((position) => (
-        <svg key={position} viewBox="0 -2 124 48" className={cx('cloud absolute overflow-visible', position)}>
-          <path d="M20 44a15 15 0 0 1-1-30 22 22 0 0 1 42-4 17 17 0 0 1 28 9 13 13 0 0 1 11 25Z" fill="#fff" />
+        <svg key={position} viewBox={CLOUD_BOX} className={cx('cloud absolute overflow-visible', position)}>
+          <path d={CLOUD} fill="#fff" />
         </svg>
       ))}
     </div>
   )
 }
 
-/** Sfumatura leggera in cima alle altre sezioni. */
-export function SkyVeil({ now }: { now: number }) {
-  const { tint } = SKY[useIsDark() ? 'dark' : 'light'][skyPhase(now)]
+/** Titolo di sezione nello stesso cielo della Home. Con lo sfondo "Semplice" resta il solo testo. */
+export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
+  const now = useNow(60_000)
+  const dark = useIsDark()
+  const heading = <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+  if (useData().settings.background !== 'sky') {
+    return <header className="flex min-h-12 items-center justify-between">{heading}{action}</header>
+  }
+  const phase = skyPhase(now)
+  const { top, middle, bottom, ink } = SKY[dark ? 'dark' : 'light'][phase]
   return (
-    <div
-      aria-hidden
-      className="absolute inset-x-0 top-0 -z-10 h-56"
-      style={{ background: `linear-gradient(${tint}, transparent)` }}
-    />
+    <header
+      data-sky={phase}
+      style={{ color: ink, background: `linear-gradient(${top}, ${middle} 55%, ${bottom})` }}
+      className="relative flex min-h-20 items-center justify-between gap-2 overflow-hidden rounded-[2rem] py-4 pr-4 pl-5"
+    >
+      {phase === 'night' ? (
+        <div className="sky-stars" aria-hidden />
+      ) : (
+        !action && (
+          <svg viewBox={CLOUD_BOX} aria-hidden className="absolute top-4 right-7 w-24 overflow-visible" style={{ opacity: cloudOpacity(dark) }}>
+            <path d={CLOUD} fill="#fff" />
+          </svg>
+        )
+      )}
+      <div className="relative">{heading}</div>
+      {action && <div className="relative">{action}</div>}
+    </header>
   )
 }

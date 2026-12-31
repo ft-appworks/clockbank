@@ -11,7 +11,7 @@ import { exitIcs, googleCalendarUrl } from './calendar'
 import Dexie from 'dexie'
 import { toCsv } from './csv'
 import {
-  activeDays, addAbsences, deleteDay, patchDay, punchIn, punchOut, punchOutOnly, saveDay, undo,
+  activeDays, addAbsences, deleteDay, deleteDays, patchDay, punchIn, punchOut, punchOutOnly, saveDay, undo, undoAll,
 } from './days-repo'
 import { ClockBankDb } from './db'
 import { getSettings, updateSettings } from './settings-repo'
@@ -269,6 +269,48 @@ describe('assenze', () => {
   })
 })
 
+describe('riposo, altro ed eliminazione di un periodo', () => {
+  const add = (kind: 'ferie' | 'riposo' | 'altro', from: string, to = from, note?: string) =>
+    addAbsences({ absence: { kind, minutes: null }, from, to, note }, LATER, store)
+
+  it('riposo e altro non toccano il saldo e conservano la nota', async () => {
+    await add('riposo', '2027-01-11')
+    await add('altro', '2027-01-12', '2027-01-12', '  Corso  ')
+    expect(await balance()).toBe(0)
+    expect((await activeDays(store)).map((d) => d.note)).toEqual(['', 'Corso'])
+  })
+
+  it('su un giorno libero scelto apposta si segnano, le ferie no', async () => {
+    expect((await add('riposo', '2027-01-09')).changes).toHaveLength(1)
+    expect((await add('altro', '2027-01-06')).changes).toHaveLength(1)
+    expect((await add('ferie', '2027-01-10')).changes).toHaveLength(0)
+    expect((await add('riposo', '2027-01-15', '2027-01-18')).changes).toHaveLength(2)
+    expect(await balance()).toBe(0)
+  })
+
+  it('un periodo si elimina e si ripristina tutto insieme', async () => {
+    const { changes } = await add('ferie', '2027-01-04', '2027-01-08')
+    const removed = await deleteDays(changes.map((c) => c.saved.date), LATER + 1000, store)
+    expect(await activeDays(store)).toHaveLength(0)
+    await undoAll(removed, LATER + 2000, store)
+    expect(await activeDays(store)).toHaveLength(4)
+  })
+})
+
+describe('lingua', () => {
+  it('chi usava già l’app resta in italiano; il ripristino di un vecchio backup non la cambia', async () => {
+    await store.settings.put({ id: 'main', initialBalance: 5, onboarded: true } as never)
+    expect((await getSettings(store)).language).toBe('it')
+    await updateSettings({ language: 'en' }, store)
+    const backup = await createBackup(LATER, store)
+    expect(backup.settings.language).toBe('en')
+    const { language: _omitted, ...withoutLanguage } = backup.settings
+    const old = parseBackup(JSON.stringify({ ...backup, version: 2, settings: withoutLanguage }))
+    await restoreBackup(old, 'replace', LATER, store)
+    expect((await getSettings(store)).language).toBe('en')
+  })
+})
+
 describe('passaggio dalla versione 1.0', () => {
   const v1Day = (date: string, clockIn: string | null, clockOut: string | null, extra = {}) => ({
     date, clockIn, clockOut, breakMinutes: 45, targetMinutes: 480, note: '',
@@ -316,7 +358,7 @@ describe('passaggio dalla versione 1.0', () => {
     expect(await balance()).toBe(EXPECTED)
     expect((await getSettings(store)).schedule).toEqual(defaultSchedule(456, 30))
     const again = parseBackup(JSON.stringify(await createBackup(LATER, store)))
-    expect(again.version).toBe(2)
+    expect(again.version).toBe(3)
     expect(again.days).toHaveLength(5)
   })
 

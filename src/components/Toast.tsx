@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { t } from '../i18n'
 
 interface ToastOptions {
   message: string
@@ -43,7 +44,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 close()
               }}
             >
-              {toast.action?.label ?? 'Chiudi'}
+              {toast.action?.label ?? t.common.close}
             </button>
           </div>
         )}

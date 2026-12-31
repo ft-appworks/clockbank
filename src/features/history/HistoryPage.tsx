@@ -1,15 +1,17 @@
 import { CalendarOff, ChevronRight, CircleAlert, Plus, StickyNote } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
-import { Balance, Button, Card, PageTitle, Segmented } from '../../components/ui'
+import { PageHeader } from '../../components/Sky'
+import { Balance, Button, Card, Segmented } from '../../components/ui'
 import type { LedgerRow } from '../../domain/balance'
 import { formatDuration } from '../../domain/balance'
 import { rowsBetween, summarize } from '../../domain/stats'
 import {
-  addDays, formatDayMonth, formatMonth, formatShortDay, instantDate, instantTime, monthOf,
+  addDays, formatDayMonth, formatMonth, inSentence, monthNames, formatShortDay, instantDate, instantTime, monthOf,
   monthRange, weekStart, type DateKey, type MonthKey,
 } from '../../domain/time'
-import { ABSENCES, dayStatus, isAbsent } from '../../domain/workday'
+import { absenceLabel, dayStatus, isAbsent } from '../../domain/workday'
+import { t } from '../../i18n'
 import { useData } from '../../hooks/useData'
 import { useToday } from '../../hooks/useNow'
 import { AbsenceSheet } from './AbsenceSheet'
@@ -24,36 +26,36 @@ export function HistoryPage() {
   const [month, setMonth] = useState<MonthKey>(() => monthOf(today))
   const [editing, setEditing] = useState<EditorTarget | null>(null)
   const [addingAbsence, setAddingAbsence] = useState(false)
+  const last = lastMonth(days, today)
   const range = monthRange(month)
   const open = (row: LedgerRow) => setEditing({ day: row.day })
 
   return (
     <div className="grid gap-3 pb-4">
-      <PageTitle
+      <PageHeader
+        title={t.nav.history}
         action={
           <div className="flex gap-2">
-            <Button tone="soft" className="px-4" onClick={() => setAddingAbsence(true)}>
-              <CalendarOff size={18} aria-hidden /> Assenza
+            <Button tone="card" className="px-4!" onClick={() => setAddingAbsence(true)}>
+              <CalendarOff size={18} aria-hidden /> {t.history.absence}
             </Button>
-            <Button tone="soft" className="w-12 px-0!" aria-label="Aggiungi giornata" onClick={() => setEditing({ newDate: suggestDate(days, today) })}>
+            <Button tone="card" className="w-12 px-0!" aria-label={t.history.addDay} onClick={() => setEditing({ newDate: suggestDate(days, today) })}>
               <Plus size={22} aria-hidden />
             </Button>
           </div>
         }
-      >
-        Storico
-      </PageTitle>
+      />
       <Segmented
-        label="Raggruppa per"
+        label={t.history.groupBy}
         value={view}
         onChange={setView}
         options={[
-          { value: 'day', label: 'Giorno' },
-          { value: 'week', label: 'Settimana' },
-          { value: 'month', label: 'Mese' },
+          { value: 'day', label: t.history.day },
+          { value: 'week', label: t.history.week },
+          { value: 'month', label: t.history.month },
         ]}
       />
-      <MonthNav month={month} years={availableYears(days, today)} last={lastMonth(days, today)} yearOnly={view === 'month'} onChange={setMonth} />
+      <MonthNav month={month} years={availableYears(days, today, last)} last={last} yearOnly={view === 'month'} onChange={setMonth} />
 
       {view === 'day' && (
         <MonthDays
@@ -61,7 +63,7 @@ export function HistoryPage() {
           rows={rowsBetween(ledger, range.from, range.to)}
           today={today}
           onOpen={open}
-          empty={`Nessuna timbratura a ${formatMonth(month).toLowerCase()}.`}
+          empty={t.history.emptyMonth(inSentence(formatMonth(month)))}
         />
       )}
       {view === 'week' && <WeekList ledger={ledger} month={month} onOpen={open} />}
@@ -96,7 +98,7 @@ function MonthDays({
     <>
       <details className="group" open={!past.length}>
         <summary className="flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-absence">
-          In programma: {planned.length} {planned.length === 1 ? 'giornata' : 'giornate'}
+          {t.history.plannedDays(planned.length)}
           <ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden />
         </summary>
         <DayList rows={planned} onOpen={onOpen} empty="" />
@@ -122,44 +124,44 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
   const nextDay = day.clockOut && instantDate(day.clockOut) !== day.date
   const status = dayStatus(day, Date.now())
   const absent = isAbsent(day)
-  const absenceLabel = day.absence && ABSENCES[day.absence.kind].label
+  const kindLabel = day.absence && absenceLabel(day.absence.kind)
   return (
     <button type="button" onClick={onOpen} data-testid={`day-${day.date}`} className="press block w-full px-5 py-3.5 text-left">
       <span className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">{formatShortDay(day.date)}</span>
         {absent && !result?.balance ? (
-          <span className="text-sm font-semibold text-absence">{absenceLabel}</span>
+          <span className="text-sm font-semibold text-absence">{kindLabel}</span>
         ) : result ? (
           <Balance minutes={result.balance} short className="text-lg" />
         ) : status === 'planned' ? (
-          <span className="text-sm font-semibold text-absence">In programma</span>
+          <span className="text-sm font-semibold text-absence">{t.common.planned}</span>
         ) : status === 'running' ? (
-          <span className="text-sm font-semibold text-primary">In corso</span>
+          <span className="text-sm font-semibold text-primary">{t.history.inProgress}</span>
         ) : (
           <span className="flex items-center gap-1.5 text-sm font-semibold text-warn">
-            <CircleAlert size={16} aria-hidden /> Incompleta
+            <CircleAlert size={16} aria-hidden /> {t.history.incomplete}
           </span>
         )}
       </span>
       <span className="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted">
         {absent ? (
-          <span>{result ? (result.balance ? `${absenceLabel}, dalla banca ore` : 'Giornata intera') : 'In programma'}</span>
+          <span>{result ? (result.balance ? t.history.fromTimeBank(kindLabel!) : t.common.wholeDay) : t.common.planned}</span>
         ) : (
           <span className="tabular-nums">
             {day.clockIn ? instantTime(day.clockIn) : '--:--'} - {day.clockOut ? instantTime(day.clockOut) : '--:--'}
-            {nextDay && ' (+1)'} · {day.breakMinutes ? `pausa ${day.breakMinutes}` : 'senza pausa'}
+            {nextDay && ' (+1)'} · {day.breakMinutes ? t.history.breakOf(day.breakMinutes) : t.history.noBreak}
           </span>
         )}
         {result && !absent && <span className="tabular-nums">{formatDuration(result.worked)}</span>}
       </span>
       {day.absence && !absent && (
         <span className="mt-0.5 block text-sm font-medium text-absence">
-          {absenceLabel}{day.absence.minutes !== null && ` ${formatDuration(day.absence.minutes)}`}
+          {kindLabel}{day.absence.minutes !== null && ` ${formatDuration(day.absence.minutes)}`}
         </span>
       )}
       {result && (
         <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
-          <span>Saldo progressivo</span>
+          <span>{t.history.running}</span>
           <Balance minutes={running} className="tabular-nums" />
         </span>
       )}
@@ -181,11 +183,11 @@ function WeekList({ ledger, month, onOpen }: { ledger: LedgerRow[]; month: Month
     const rows = rowsBetween(ledger, start, addDays(start, 6))
     if (rows.length) weeks.push({ start, rows })
   }
-  if (!weeks.length) return <Empty>Nessuna timbratura nelle settimane di {formatMonth(month).toLowerCase()}.</Empty>
+  if (!weeks.length) return <Empty>{t.history.emptyWeeks(inSentence(formatMonth(month)))}</Empty>
   return weeks.map(({ start, rows }) => {
     const summary = summarize(rows)
     return (
-      <section key={start} aria-label={`Settimana dal ${formatDayMonth(start)}`}>
+      <section key={start} aria-label={t.history.weekOf(formatDayMonth(start))}>
         <div className="flex items-baseline justify-between px-1 pt-2 pb-1.5">
           <h2 className="font-semibold">{formatDayMonth(start)} - {formatDayMonth(addDays(start, 6))}</h2>
           <p className="text-sm text-muted">
@@ -205,7 +207,7 @@ function MonthList({ ledger, year, onOpen }: { ledger: LedgerRow[]; year: string
       return { month: m, rows: rowsBetween(ledger, from, to) }
     })
     .filter((m) => m.rows.length)
-  if (!months.length) return <Empty>Nessuna timbratura nel {year}.</Empty>
+  if (!months.length) return <Empty>{t.history.emptyYear(year)}</Empty>
   return (
     <Card className="divide-y divide-line overflow-hidden">
       {months.map(({ month, rows }) => {
@@ -215,16 +217,16 @@ function MonthList({ ledger, year, onOpen }: { ledger: LedgerRow[]; year: string
           <button key={month} type="button" onClick={() => onOpen(month)} className="press flex w-full items-center gap-3 px-5 py-4 text-left">
             <span className="flex-1">
               <span className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">{formatMonth(month).split(' ')[0]}</span>
+                <span className="font-semibold">{monthNames()[Number(month.slice(5)) - 1]}</span>
                 <Balance minutes={s.balance} short className="text-lg" />
               </span>
               <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
-                <span>{s.days} {s.days === 1 ? 'giorno' : 'giorni'} · {formatDuration(s.worked)}</span>
-                <span>progr. <Balance minutes={rows.at(-1)!.running} /></span>
+                <span>{t.common.days(s.days)} · {formatDuration(s.worked)}</span>
+                <span>{t.history.runningShort} <Balance minutes={rows.at(-1)!.running} /></span>
               </span>
               {toComplete > 0 && (
                 <span className="mt-1 flex items-center gap-1.5 text-sm font-medium text-warn">
-                  <CircleAlert size={15} aria-hidden /> {toComplete} da completare
+                  <CircleAlert size={15} aria-hidden /> {t.history.toComplete(toComplete)}
                 </span>
               )}
             </span>
