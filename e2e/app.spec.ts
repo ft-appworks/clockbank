@@ -441,23 +441,29 @@ test('Home visibile senza scorrere, anche con un avviso', async ({ page }, info)
   // 647: iPhone SE con l'app installata, tolta la barra di stato.
   if (info.project.name === 'iphone') await page.setViewportSize({ width: 375, height: 647 })
   const pending: SeedDay = { date: '2027-01-12', in: '08:15' }
-  const cases: [string, SeedDay[]][] = [
-    ['08:00', []],
-    ['08:00', [pending]],
-    ['14:00', [pending, { date: DAY, in: '08:15' }]],
-    ['14:00', [pending, { date: DAY, in: '08:15', early: 30 }]],
-    ['16:40', [pending, { date: DAY, in: '08:15', early: 30 }]],
-    ['17:30', [pending, { date: DAY, in: '08:15' }]],
-    ['08:00', [pending, { date: DAY, absence: { kind: 'recupero', minutes: null } }]],
-    ['09:00', [pending, { date: DAY, in: '08:00', targetMinutes: 0, breakMinutes: 0 }]],
-    ['18:00', [pending, { date: DAY, in: '08:15', out: '17:15' }]],
+  const holiday: SeedDay = { date: '2027-06-02', in: '08:00', absence: { kind: 'festivita', minutes: null } }
+  const cases: [string, number, SeedDay[]][] = [
+    ['prima, senza avvisi', rome(DAY, '08:00'), []],
+    ['prima', rome(DAY, '08:00'), [pending]],
+    ['in corso', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15' }]],
+    ['uscita anticipata', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15', early: 30 }]],
+    ['uscita anticipata raggiunta', rome(DAY, '16:40'), [pending, { date: DAY, in: '08:15', early: 30 }]],
+    ['straordinario', rome(DAY, '17:30'), [pending, { date: DAY, in: '08:15' }]],
+    ['completa', rome(DAY, '18:00'), [pending, { date: DAY, in: '08:15', out: '17:15' }]],
+    ['recupero', rome(DAY, '08:00'), [pending, { date: DAY, absence: { kind: 'recupero', minutes: null } }]],
+    ['festa dal nome lungo', rome('2027-06-02', '10:00'), [pending]],
+    ['festa lavorata', rome('2027-06-02', '10:00'), [pending, holiday]],
   ]
-  for (const [time, days] of cases) {
-    await openApp(page, rome(DAY, time), { days })
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
-    )
-    expect(overflow, `alle ${time} con ${days.length} giornate`).toBeLessThanOrEqual(0)
+  for (const [name, now, days] of cases) {
+    await openApp(page, now, { days })
+    // Il secondo carattere è molto largo: copre le differenze tra un telefono e l'altro.
+    for (const font of ['system-ui', 'DejaVu Sans, Verdana']) {
+      await page.addStyleTag({ content: `body, button { font-family: ${font} !important }` })
+      await expect.poll(
+        () => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight),
+        { message: `${name}, ${font}`, timeout: 1500 },
+      ).toBeLessThanOrEqual(0)
+    }
   }
 })
 

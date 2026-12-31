@@ -392,7 +392,7 @@ function Hero({
         className={cx(
           'font-bold',
           word
-            ? 'py-2 text-[clamp(2.25rem,min(13vw,7.5dvh),4rem)] leading-tight tracking-tight text-balance'
+            ? 'py-2 text-[clamp(2.25rem,min(13vw,7.5dvh),4rem)] leading-tight tracking-tight text-balance short:py-0.5 short:text-[min(9vw,5.2dvh)]'
             : 'text-[clamp(4rem,min(25vw,13dvh),7rem)] leading-[1.05] tracking-tighter',
           quiet ? 'text-(--hero-ink)' : 'text-(--hero-time)',
         )}
