@@ -128,7 +128,7 @@ export function SettingsPage() {
             />
             <span
               aria-hidden
-              className="relative h-8 w-13 shrink-0 rounded-full bg-field transition-colors after:absolute after:top-1 after:left-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+              className="relative h-8 w-13 shrink-0 rounded-full bg-field transition-colors after:absolute after:top-1 after:left-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-checked:after:bg-primary-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
             />
           </label>
           {settings.exitAlert && permission === 'default' && (

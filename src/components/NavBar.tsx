@@ -14,9 +14,9 @@ export function NavBar({ route }: { route: Route }) {
   return (
     <nav
       aria-label={t.nav.label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"
+      className="tab-bar pointer-events-none fixed inset-x-0 bottom-0 z-10"
     >
-      <ul className="mx-auto flex max-w-lg">
+      <ul className="pointer-events-auto mx-auto flex max-w-lg rounded-[2rem] bg-card px-1">
         {TABS.map(({ route: target, key, Icon }) => {
           const active = target === route
           return (
@@ -29,7 +29,7 @@ export function NavBar({ route }: { route: Route }) {
                   active ? 'text-primary' : 'text-muted',
                 )}
               >
-                <span className={cx('rounded-full px-4 py-0.5 transition-colors', active && 'bg-primary-soft')}>
+                <span className={cx('rounded-full px-4 py-0.5 transition-colors', active && 'bg-primary text-primary-ink')}>
                   <Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden />
                 </span>
                 {t.nav[key]}

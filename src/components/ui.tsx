@@ -145,7 +145,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-field p-1">
+    <div role="group" aria-label={label} className="seg flex rounded-2xl bg-(--seg) p-1">
       {options.map((o) => (
         <button
           key={o.value}

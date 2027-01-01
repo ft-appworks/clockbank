@@ -3,14 +3,14 @@
 :root {
   color-scheme: light;
   --bg: #f5f5fa;
-  --card: #ffffff;
+  --c-card: #ffffff;
   --field: #eeeef5;
-  --ink: #16161f;
-  --muted: #5a5a68;
+  --c-ink: #16161f;
+  --c-muted: #5a5a68;
   --line: #e2e2ec;
   --axis: #b9b9c8;
-  --primary: #5546d6;
-  --primary-ink: #ffffff;
+  --c-primary: #5546d6;
+  --c-primary-ink: #ffffff;
   --primary-soft: #ebe9fb;
   --selected: #ffffff;
   --pos: #0b7540;
@@ -23,28 +23,24 @@
   --out: #c42b32;
   --absence: #0a6a83;
   --absence-soft: #d8f0f6;
-  /* Anello del fuoco: sul cielo prende il colore del testo (vedi Sky.tsx). */
-  --focus: var(--primary);
+  --hero-tile: linear-gradient(140deg, #5f50df, #4333bd);
   --star: #fff;
   --sun: #ffcf4a;
   --sun-ring: rgb(255 216 107 / 0.35);
   --sun-glow: rgb(255 206 84 / 0.55);
-  --sun-dim: #f2c14e;
-  --sun-dim-ring: rgb(242 193 78 / 0.18);
-  --sun-dim-glow: rgb(242 193 78 / 0.22);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #101017;
-  --card: #1a1a24;
+  --c-card: #1a1a24;
   --field: #262633;
-  --ink: #f0f0f6;
-  --muted: #a2a2b3;
+  --c-ink: #f0f0f6;
+  --c-muted: #a2a2b3;
   --line: #2c2c3a;
   --axis: #55556a;
-  --primary: #8f83f5;
-  --primary-ink: #121019;
+  --c-primary: #8f83f5;
+  --c-primary-ink: #121019;
   --primary-soft: #2a2650;
   --selected: #45455c;
   --pos: #4fd08a;
@@ -57,6 +53,73 @@
   --out: #cb3239;
   --absence: #6fcbe2;
   --absence-soft: #123641;
+}
+
+/* Con il cielo l'accento è il blu del testo, non il viola. */
+:root[data-sky] {
+  --c-ink: #10233f;
+  --c-muted: #46566e;
+  --c-primary: #14294a;
+  --primary-soft: #e3ecf8;
+  --field: #e6ebf4;
+  --line: rgb(16 35 63 / 0.11);
+  --edge: rgb(255 255 255 / 0.75);
+  --hero-tile: linear-gradient(160deg, #17325f, #2a61a3 75%, #4a82c0);
+}
+:root[data-sky][data-theme='dark'] {
+  --c-ink: #f3f7ff;
+  --c-muted: #b4c2da;
+  --c-primary: #f3f7ff;
+  --c-primary-ink: #10233f;
+  --c-card: #15203c;
+  --primary-soft: #2b3a5e;
+  --field: #28345a;
+  --selected: #4a5a85;
+  --line: rgb(255 255 255 / 0.12);
+  --edge: rgb(255 255 255 / 0.1);
+  --hero-tile: linear-gradient(160deg, #1b3768, #28568f 75%, #3a6ba6);
+  --pos-soft: rgb(79 208 138 / 0.18);
+  --neg-soft: rgb(255 133 131 / 0.18);
+  --absence-soft: rgb(111 203 226 / 0.2);
+}
+
+/*
+ * I testi cambiano colore a seconda di dove stanno: dentro un riquadro valgono i colori --c-*, fuori quelli
+ * adatti al cielo del momento. Ogni riquadro li ripristina, quindi i componenti usano sempre gli stessi nomi.
+ */
+:root,
+.bg-card,
+.seg,
+.sheet,
+.toast-in {
+  --ink: var(--c-ink);
+  --muted: var(--c-muted);
+  --primary: var(--c-primary);
+  --primary-ink: var(--c-primary-ink);
+  --focus: var(--c-primary);
+}
+:root,
+.sheet {
+  --card: var(--c-card);
+  --seg: var(--field);
+  --page: var(--bg);
+}
+:root[data-sky] body {
+  --ink: var(--sky-ink);
+  --muted: var(--sky-soft);
+  --primary: var(--sky-ink);
+  --primary-ink: var(--sky-inverse);
+  --focus: var(--sky-ink);
+  --card: var(--sky-glass);
+  --seg: var(--sky-glass);
+}
+/* Safari prende da qui il colore della fascia in alto. */
+:root[data-sky] {
+  --page: var(--sky-top);
+}
+/* Spazio occupato dalla barra di navigazione sospesa. */
+:root {
+  --tab-space: calc(4.5rem + max(0.75rem, env(safe-area-inset-bottom) - 0.75rem));
 }
 
 /* Dichiarata anche su ::backdrop: gli iPhone meno recenti non gli passano le variabili. */
@@ -93,13 +156,21 @@
 
 @layer base {
   html {
-    background: var(--bg);
+    background: var(--page);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply relative isolate min-h-dvh bg-bg font-sans text-ink antialiased;
+    @apply relative isolate min-h-dvh font-sans text-ink antialiased;
+    background: var(--page);
     overscroll-behavior-y: none;
+  }
+  .bg-card,
+  .seg {
+    color: var(--ink);
+  }
+  [data-sky] .bg-card {
+    box-shadow: inset 0 0 0 1px var(--edge);
   }
   button,
   select,
@@ -228,9 +299,13 @@
   }
 }
 
-/* Cielo della Home */
+/* Cielo dietro a tutta l'app */
 .sky {
-  transition: background-color 600ms ease;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-middle) 50%, var(--sky-bottom));
 }
 .sky-stars {
   position: absolute;
@@ -256,55 +331,103 @@
     transform: translateX(3.5rem);
   }
 }
-.sun-band {
-  container-type: size;
+/* Barra di navigazione sospesa: sotto, la pagina sfuma nel colore di fondo. */
+.tab-bar {
+  padding: 1.25rem 0.75rem max(0.75rem, env(safe-area-inset-bottom) - 0.75rem);
+  background: linear-gradient(transparent, var(--sky-bottom, var(--bg)) 65%);
+}
+:root:not([data-sky]) .tab-bar {
+  background: linear-gradient(transparent, var(--bg) 65%);
+}
+.tab-bar > ul {
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 0 0 1px var(--edge, transparent),
+    0 6px 22px rgb(10 20 45 / 0.16);
+}
+
+/* Arco del turno */
+.sun-arc {
   position: relative;
   flex: 1 1 0;
-  min-height: 0;
-  max-height: 10rem;
-  margin: 0 1.75rem;
+  width: 100%;
+  min-height: 10.5rem;
+  max-height: 13rem;
 }
-.sun-arc {
-  display: none;
-  position: absolute;
-  inset: 1.1rem 0 0.9rem;
-}
-@container (min-height: 4rem) {
+@media (max-height: 700px) {
   .sun-arc {
-    display: block;
+    min-height: 8.5rem;
   }
 }
-.sun-arc > svg:first-child {
+.sun-arc-track {
   position: absolute;
+  inset: 1.25rem 1.1rem 0.3rem;
+}
+.sun-arc-track > svg:first-child {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-/* Grande quanto l'arco: spostarlo in percentuale porta il sole, fermo nel suo angolo, lungo la curva. */
-.celestial-path {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transition: transform 900ms ease;
+.sun-arc-compact {
+  container-type: size;
+  min-height: 0;
+  max-height: 7.5rem;
 }
+@container (max-height: 3.5rem) {
+  .sun-arc-track {
+    display: none;
+  }
+}
+.sun-arc-dot,
 .celestial {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 2rem;
-  height: 2rem;
-  transform: translate(-50%, 50%);
+  transform: translate(-50%, -50%);
+}
+.sun-arc-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.sun-arc-early {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 3px solid var(--ink);
+  background: var(--sky-middle, var(--bg));
+}
+.celestial {
+  width: 1.9rem;
+  height: 1.9rem;
+  transition:
+    left 900ms ease,
+    top 900ms ease;
 }
 .sun {
+  width: 1.65rem;
+  height: 1.65rem;
   border-radius: 999px;
   background: var(--sun);
   box-shadow:
-    0 0 0 5px var(--sun-ring),
+    0 0 0 6px var(--sun-ring),
     0 0 26px 8px var(--sun-glow);
 }
-.sun-dim {
-  background: var(--sun-dim);
-  box-shadow:
-    0 0 0 5px var(--sun-dim-ring),
-    0 0 26px 8px var(--sun-dim-glow);
+
+/* Disco pieno: coprendo la linea e il puntino, la falce resta leggibile. */
+.moon {
+  border-radius: 999px;
+  background: var(--sky-middle, var(--bg));
+}
+
+/* Ore lavorate nella giornata: il colore dipende dall'ora, dalle 5 alle 23. */
+.day-bar > i {
+  background-image: linear-gradient(90deg, #f09a62, #ffcb52 24%, #63aef0 52%, #6f68cf 88%);
+}
+
+/* Riquadro principale delle Statistiche: testo sempre chiaro su fondo scuro. */
+.hero-tile {
+  --ink: #fff;
+  --muted: #dfe9f8;
+  color: var(--ink);
+  background: var(--hero-tile);
 }

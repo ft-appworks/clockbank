@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { NavBar } from './components/NavBar'
+import { Sky } from './components/Sky'
 import { HistoryPage } from './features/history/HistoryPage'
 import { ExitAlert } from './features/home/ExitAlert'
 import { HomePage } from './features/home/HomePage'
@@ -44,6 +45,7 @@ export function App() {
   if (!data.settings.onboarded) {
     return (
       <DataContext value={data} key={language}>
+        <Sky />
         <Onboarding />
       </DataContext>
     )
@@ -51,9 +53,10 @@ export function App() {
   const Page = PAGES[route]
   return (
     <DataContext value={data} key={language}>
+      <Sky />
       <main
         key={route}
-        className="fade-in mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))]"
+        className="fade-in mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-(--tab-space)"
       >
         <Page />
       </main>

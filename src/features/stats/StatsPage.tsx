@@ -6,9 +6,9 @@ import { Balance, Button, Card, cx, Section, Segmented } from '../../components/
 import { formatBalance, formatBalanceTiny, formatDuration, type LedgerRow } from '../../domain/balance'
 import type { MonthDay } from '../../domain/holidays'
 import { holidayName } from '../../domain/holidays'
-import { absenceTotals, plannedPeriods, rowsBetween, summarize, trend, type AbsenceTotal } from '../../domain/stats'
+import { absenceTotals, plannedPeriods, rowsBetween, summarize, trend, type AbsenceTotal, type TrendPoint } from '../../domain/stats'
 import {
-  addDays, formatDayMonth, formatLongDay, monthDays, monthOf, monthRange, weekdayIndex, weekStart,
+  addDays, daysBetween, formatLongDay, monthDays, monthOf, monthRange, weekdayIndex, weekStart,
   type DateKey, type MonthKey,
 } from '../../domain/time'
 import { absenceLabel, dayStatus, isAbsent, type AbsenceKind } from '../../domain/workday'
@@ -40,7 +40,8 @@ export function StatsPage() {
   const absences = Object.entries(absenceTotals(days, year, today)) as [AbsenceKind, AbsenceTotal][]
 
   const monday = weekStart(today)
-  const week = summarize(rowsBetween(ledger, monday, addDays(monday, 6)))
+  const weekRows = rowsBetween(ledger, monday, addDays(monday, 6))
+  const week = summarize(weekRows)
   const { from, to } = monthRange(month)
   const monthRows = rowsBetween(ledger, from, to)
   const s = summarize(monthRows)
@@ -53,18 +54,10 @@ export function StatsPage() {
     <div className="pb-4">
       <PageHeader title={t.nav.stats} />
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <Card className="col-span-2 px-5 py-4">
-          <p className="text-sm text-muted">{t.stats.total}</p>
-          <p data-testid="stats-total"><Balance minutes={total} className="text-4xl font-bold tracking-tight" /></p>
-        </Card>
-        <Card className="col-span-2 flex items-end justify-between gap-3 px-5 py-3.5">
-          <div>
-            <p className="text-sm text-muted">{t.stats.thisWeek}</p>
-            <p className="mt-0.5 text-xl font-semibold tracking-tight">{formatDuration(week.worked)}</p>
-          </div>
-          <p className="text-sm whitespace-nowrap text-muted">{formatDayMonth(monday)} - {formatDayMonth(addDays(monday, 6))}</p>
-        </Card>
+      <div className="hero-tile mt-2 overflow-hidden rounded-[1.75rem] pt-4">
+        <p className="px-5 text-sm text-muted">{t.stats.total}</p>
+        <p data-testid="stats-total" className="px-5"><Balance minutes={total} plain className="text-[clamp(2rem,10.5vw,3rem)] leading-tight font-bold tracking-tight" /></p>
+        {points.length > 1 ? <Ridge points={points} /> : <div className="h-4" />}
       </div>
 
       <Section title={t.stats.month}>
@@ -85,16 +78,25 @@ export function StatsPage() {
           <CalendarOff size={18} aria-hidden /> {t.common.markAbsence}
         </Button>
         <p className="mt-2 text-center text-sm text-muted">{t.stats.tapDay}</p>
-        {!isFuture && (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
-            <Tile label={t.stats.days} value={s.days} />
-            <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
-            <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
-            <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
-            <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
-          </div>
-        )}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Card className={cx('flex flex-col justify-between gap-3 px-5 py-3.5 max-[349px]:px-3.5', isFuture ? 'col-span-2' : 'row-span-2')}>
+            <div>
+              <p className="text-sm text-muted">{t.stats.thisWeek}</p>
+              <p className="mt-0.5 text-xl font-semibold tracking-tight">{formatDuration(week.worked)}</p>
+            </div>
+            <WeekBars rows={weekRows} monday={monday} today={today} />
+          </Card>
+          {!isFuture && (
+            <>
+              <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
+              <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
+              <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
+              <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
+              <Tile label={t.stats.days} value={s.days} />
+              <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
+            </>
+          )}
+        </div>
       </Section>
 
       {planned.length > 0 && (
@@ -153,6 +155,42 @@ function Tile({ label, value }: { label: string; value: ReactNode }) {
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-0.5 text-xl font-semibold tracking-tight max-[349px]:text-lg">{value}</p>
     </Card>
+  )
+}
+
+/** Andamento della banca ore come profilo di colline, con il sole sull'ultimo giorno. Il grafico completo sta in fondo. */
+function Ridge({ points }: { points: TrendPoint[] }) {
+  const values = points.map((p) => p.balance)
+  const [low, high] = [Math.min(0, ...values), Math.max(1, ...values)]
+  const days = Math.max(1, daysBetween(points[0]!.date, points.at(-1)!.date))
+  const at = (p: TrendPoint) => [(daysBetween(points[0]!.date, p.date) / days) * 94, 100 - ((p.balance - low) / (high - low)) * 100] as const
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${at(p).map((n) => n.toFixed(1)).join(' ')}`).join('')
+  const [x, y] = at(points.at(-1)!)
+  return (
+    <div className="relative mt-5 h-20" aria-hidden>
+      <svg viewBox="0 0 100 112" preserveAspectRatio="none" className="h-full w-full overflow-visible">
+        <path d={`${line}L100 ${y}V112H0Z`} fill="#fff" opacity="0.18" />
+        <path d={`${line}L100 ${y}`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <i className="celestial sun scale-75" style={{ left: `${x}%`, top: `${y / 1.12}%` }} />
+    </div>
+  )
+}
+
+/** Ore lavorate giorno per giorno, da lunedì a domenica. */
+function WeekBars({ rows, monday, today }: { rows: LedgerRow[]; monday: DateKey; today: DateKey }) {
+  const worked = t.stats.weekInitials.map((_, i) =>
+    rows.find((r) => r.day.date === addDays(monday, i))?.result?.worked ?? 0)
+  const highest = Math.max(480, ...worked)
+  return (
+    <div className="flex h-20 justify-between gap-1" aria-hidden>
+      {worked.map((minutes, i) => (
+        <span key={i} className={cx('flex flex-1 flex-col items-center justify-end gap-1 text-xs', addDays(monday, i) === today ? 'font-bold' : 'text-muted')}>
+          <i className={cx('w-full max-w-5 rounded-md', minutes ? 'bg-primary' : 'bg-line')} style={{ height: `${Math.max(6, (minutes / highest) * 78)}%` }} />
+          {t.stats.weekInitials[i]}
+        </span>
+      ))}
+    </div>
   )
 }
 

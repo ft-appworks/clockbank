@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/Sky'
 import { Balance, Button, Card, Segmented } from '../../components/ui'
 import type { LedgerRow } from '../../domain/balance'
 import { formatDuration } from '../../domain/balance'
+import { daySpan } from '../../domain/day-span'
 import { rowsBetween, summarize } from '../../domain/stats'
 import {
   addDays, formatDayMonth, formatMonth, inSentence, monthNames, formatShortDay, instantDate, instantTime, monthOf,
@@ -103,7 +104,7 @@ function MonthDays({
   return (
     <>
       <details className="group" open={!past.length}>
-        <summary className="flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-absence">
+        <summary className="flex min-h-11 items-center gap-1 px-1 text-sm font-semibold">
           {t.history.plannedDays(planned.length)}
           <ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden />
         </summary>
@@ -132,7 +133,7 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
   const absent = isAbsent(day)
   const kindLabel = day.absence && absenceLabel(day.absence.kind)
   return (
-    <button type="button" onClick={onOpen} data-testid={`day-${day.date}`} className="press block w-full px-5 py-3.5 text-left">
+    <button type="button" onClick={onOpen} data-testid={`day-${day.date}`} className="press block w-full px-5 py-2.5 text-left">
       <span className="flex items-baseline justify-between gap-3">
         <span>
           <span className="font-semibold">{formatShortDay(day.date)}</span>
@@ -152,7 +153,8 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
           </span>
         )}
       </span>
-      <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-muted">
+      <DayBar row={row} />
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-muted">
         {absent ? (
           <span>{result ? (result.balance ? t.history.fromTimeBank(kindLabel!) : t.common.wholeDay) : t.common.planned}</span>
         ) : (
@@ -178,6 +180,21 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
   )
 }
 
+function DayBar({ row }: { row: LedgerRow }) {
+  const span = daySpan(row.day, Date.now())
+  if (!span) return null
+  const { left, width } = span
+  return (
+    <span className="day-bar relative my-1 block h-1.5 rounded-full bg-line" aria-hidden>
+      <i
+        className="absolute inset-y-0 rounded-full"
+        // La sfumatura è larga quanto tutta la barra: se ne vede solo il pezzo delle ore lavorate.
+        style={{ left: `${left}%`, width: `${width}%`, backgroundSize: `${1e4 / width}% 100%`, backgroundPosition: `${(left / (100 - width)) * 100}% 0` }}
+      />
+    </span>
+  )
+}
+
 /** Settimane che toccano il mese scelto, sempre intere: il subtotale non viene tagliato dal mese. */
 function WeekList({ ledger, month, onOpen }: { ledger: LedgerRow[]; month: MonthKey; onOpen: (row: LedgerRow) => void }) {
   const { from, to } = monthRange(month)
@@ -194,7 +211,7 @@ function WeekList({ ledger, month, onOpen }: { ledger: LedgerRow[]; month: Month
         <div className="flex items-baseline justify-between px-1 pt-2 pb-1.5">
           <h2 className="font-semibold">{formatDayMonth(start)} - {formatDayMonth(addDays(start, 6))}</h2>
           <p className="text-sm text-muted">
-            {formatDuration(summary.worked)} · <Balance minutes={summary.balance} short />
+            {formatDuration(summary.worked)} · <Balance minutes={summary.balance} short plain />
           </p>
         </div>
         <DayList rows={rows} onOpen={onOpen} empty="" />

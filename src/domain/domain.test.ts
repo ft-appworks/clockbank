@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildLedger, formatBalance, formatBalanceShort, formatBalanceTiny, formatCountdown, totalBalance,
 } from './balance'
+import { daySpan } from './day-span'
 import { simulateEarlyExit } from './early-exit'
 import { rowsBetween, summarize, trend } from './stats'
 import {
@@ -248,5 +249,18 @@ describe('validazione manuale', () => {
     const night = day('2027-01-11', '22:00', '06:45')
     expect(validateDraft(draft({ inTime: '06:00', outTime: '14:00' }), [night], now)).toMatch(/lunedì 11 gennaio \(22:00 - 06:45\)/)
     expect(validateDraft(draft({ inTime: '06:45', outTime: '14:00' }), [night], now)).toBeNull()
+  })
+})
+
+describe('barra della giornata', () => {
+  const now = ms('2027-01-12', '12:00')
+  const span = (patch: Partial<WorkDay>) => daySpan(day('2027-01-11', '08:00', '17:00', patch), now)!
+  it('dalle 5 alle 23, con punti fermi ai bordi', () => {
+    expect(span({}).left).toBeCloseTo((3 / 18) * 100)
+    expect(span({}).width).toBeCloseTo(50)
+    expect(span({ clockOut: null }).width).toBe(3)
+    expect(daySpan(day('2027-01-11', null, null), now)).toBeNull()
+    const night = span({ clockIn: romeInstant('2027-01-11', '22:30'), clockOut: romeInstant('2027-01-12', '06:00') })
+    expect(night.left + night.width).toBe(100)
   })
 })

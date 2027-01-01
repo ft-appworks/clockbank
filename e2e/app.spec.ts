@@ -82,13 +82,21 @@ test('doppio tocco: una sola timbratura, e si può annullare', async ({ page }) 
 
 /**
  * Safari colora la fascia della Dynamic Island con lo sfondo dell'elemento fisso che trova a 4 punti dal
- * bordo alto, e tiene quel colore finché l'elemento resta nella pagina.
+ * bordo alto, e tiene quel colore finché l'elemento resta nella pagina. Ignora ciò che sta dietro alla pagina,
+ * come il cielo, e in mancanza d'altro usa il colore di fondo.
  */
 test('avviso: non tinge la fascia in alto dell’iPhone', async ({ page }) => {
   const fixedOnTop = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) =>
-    getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().top < innerHeight / 2).length)
+    getComputedStyle(e).position === 'fixed' && !(Number(getComputedStyle(e).zIndex) < 0) &&
+    e.getBoundingClientRect().top < innerHeight / 2).length)
   await openApp(page, rome(DAY, '08:15'))
   expect(await fixedOnTop()).toBe(0)
+  const [back, top] = await page.evaluate(() => {
+    document.body.style.outlineColor = 'var(--sky-top)'
+    const { backgroundColor, outlineColor } = getComputedStyle(document.body)
+    return [backgroundColor, outlineColor]
+  })
+  expect(back).toBe(top)
   await button(page, 'Timbra entrata').click()
   const highest = await page.locator('.toast-in').evaluate((toast: HTMLElement) => {
     toast.style.animation = 'none'
