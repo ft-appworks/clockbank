@@ -71,3 +71,15 @@ npm run build      # versione da pubblicare, in dist/
 
 Ogni push su `main` esegue i controlli e pubblica su GitHub Pages
 (*Settings → Pages → Source: GitHub Actions*).
+
+## Licenza
+
+Copyright © 2026 FT Appworks
+
+ClockBank è software libero, distribuito con la [GNU General Public License versione 3](LICENSE). Puoi
+usarlo, studiarlo, modificarlo e ridistribuirlo; se ne distribuisci una versione modificata, devi
+pubblicarne il codice con la stessa licenza e mantenere questo avviso.
+
+Il programma è fornito senza alcuna garanzia, nei limiti consentiti dalla legge. Le librerie incluse
+mantengono le proprie licenze:
+[elenco completo](https://ft-appworks.github.io/clockbank/third-party-licenses.txt).
