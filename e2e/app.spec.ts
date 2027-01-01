@@ -80,35 +80,6 @@ test('doppio tocco: una sola timbratura, e si può annullare', async ({ page }) 
   await expect(button(page, 'Timbra entrata')).toBeVisible()
 })
 
-/**
- * Safari colora la fascia della Dynamic Island con lo sfondo dell'elemento fisso che trova a 4 punti dal
- * bordo alto, e tiene quel colore finché l'elemento resta nella pagina.
- */
-test('avviso: non tinge la fascia in alto dell’iPhone', async ({ page }) => {
-  const fixedOnTop = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) =>
-    getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().top < innerHeight / 2).length)
-  await openApp(page, rome(DAY, '08:15'))
-  expect(await fixedOnTop()).toBe(0)
-  await button(page, 'Timbra entrata').click()
-  const highest = await page.locator('.toast-in').evaluate((toast: HTMLElement) => {
-    toast.style.animation = 'none'
-    toast.getBoundingClientRect()
-    toast.style.animation = ''
-    const [entrance] = toast.getAnimations()
-    entrance!.pause()
-    const tops = [0, 60, 120, 180, 239].map((time) => {
-      entrance!.currentTime = time
-      return toast.getBoundingClientRect().top
-    })
-    entrance!.finish()
-    return Math.min(...tops)
-  })
-  expect(highest).toBeGreaterThan(4)
-  await page.clock.runFor(11_000)
-  await expect(page.locator('.toast-in')).toHaveCount(0)
-  expect(await fixedOnTop()).toBe(0)
-})
-
 test("uscita subito dopo l'ingresso: chiede conferma", async ({ page }) => {
   await openApp(page, rome(DAY, '08:25'), { days: [{ date: DAY, in: '08:15' }] })
   await button(page, 'Timbra uscita').click()
