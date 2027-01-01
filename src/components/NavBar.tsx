@@ -25,7 +25,7 @@ export function NavBar({ route }: { route: Route }) {
                 href={routeHref(target)}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
-                  'flex h-16 flex-col items-center justify-center gap-0.5 text-[0.72rem] font-semibold ticket:-mt-px ticket:rounded-b-2xl ticket:text-xs',
+                  'flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ticket:-mt-px ticket:rounded-b-2xl',
                   active ? 'text-primary ticket:border ticket:border-t-0 ticket:border-axis ticket:bg-(--tab)' : 'text-muted ticket:text-(--nav-ink)',
                 )}
               >

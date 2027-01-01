@@ -2,6 +2,7 @@ import { useLayoutEffect, type ReactNode } from 'react'
 import { skyPhase, sunTimes } from '../domain/sun'
 import { dateKeyOf } from '../domain/time'
 import { useTicket } from '../hooks/useData'
+import { useHashRoute } from '../hooks/useHashRoute'
 import { useNow } from '../hooks/useNow'
 import { PAGE, useIsDark } from '../hooks/useTheme'
 import { PAPER, SKY } from './sky-palette'
@@ -10,12 +11,21 @@ import { cx } from './ui'
 const CLOUD =
   'M20 44a15 15 0 0 1-1-30 22 22 0 0 1 42-4 17 17 0 0 1 28 9 13 13 0 0 1 11 25Z'
 
+/** Come le stelle, dove non ci sono scritte: in Home tra la data e l'arco, altrove accanto al titolo (nello Storico ci sono i pulsanti). */
+const CLOUDS = {
+  home: ['top-[10.5%] left-[56%] w-28', 'top-[15%] left-[-8%] w-24 [animation-duration:110s]', 'top-[21%] left-[80%] w-20 [animation-duration:140s]'],
+  storico: [],
+  statistiche: ['top-[2%] left-[60%] w-28'],
+  impostazioni: ['top-[2%] left-[60%] w-28'],
+}
+
 /** Lo sfondo di tutta l'app, cielo o carta: segue l'ora e resta fermo mentre la pagina scorre. */
 export function Sky() {
   const now = useNow(60_000)
   const dark = useIsDark()
   const ticket = useTicket()
   const phase = skyPhase(now)
+  const route = useHashRoute()
 
   // I colori stanno sulla radice: da lì li leggono anche la barra di stato e i riquadri (vedi index.css).
   useLayoutEffect(() => {
@@ -43,9 +53,9 @@ export function Sky() {
   return (
     <div className="sky" aria-hidden>
       {phase === 'night' ? (
-        <div className="sky-stars" />
+        route !== 'storico' && <div className={cx('sky-stars', route !== 'home' && 'sky-stars-aside')} />
       ) : (
-        ['top-[2%] left-[48%] w-28', 'top-[11%] left-[-8%] w-24 [animation-duration:110s]', 'top-[40%] left-[82%] w-28 [animation-duration:140s]'].map((place) => (
+        CLOUDS[route].map((place) => (
           <svg key={place} viewBox="0 -2 124 48" className={cx('cloud absolute overflow-visible', dark ? 'opacity-15' : 'opacity-55', place)}>
             <path d={CLOUD} fill="#fff" />
           </svg>
@@ -65,23 +75,24 @@ function daylight(now: number): number {
 const height = (t: number) => 100 - 400 * t * (1 - t)
 
 /**
- * Il turno come cammino del sole, dall'ingresso all'uscita. `position` null = posizione reale del sole;
+ * Il turno come cammino del sole, dall'ingresso all'uscita. `position` null = non c'è un turno: il sole è dov'è
+ * davvero, senza la linea percorsa e i puntini di ingresso e uscita;
  * `early` è la tacca dell'uscita anticipata. Con `compact` l'arco sta sopra al testo e sparisce se manca spazio.
  */
 export function SunArc({
   now, position, early = null, compact, children,
 }: { now: number; position: number | null; early?: number | null; compact?: boolean; children?: ReactNode }) {
+  const shift = position !== null
   const t = position ?? daylight(now)
   return (
     <div className={cx('sun-arc', compact && 'sun-arc-compact')}>
       <div className="sun-arc-track" aria-hidden>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="var(--ink)" strokeLinecap="round">
           <path d="M-6 100H106" strokeOpacity="0.25" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          <path d={`M${100 * t} ${height(t)}Q${50 + 50 * t} ${-100 + 200 * t} 100 100`} strokeOpacity="0.55" strokeWidth="2" strokeDasharray="0.1 8" vectorEffect="non-scaling-stroke" />
-          <path d={`M0 100Q${50 * t} ${100 - 200 * t} ${100 * t} ${height(t)}`} strokeWidth="4" vectorEffect="non-scaling-stroke" />
+          <path d={shift ? `M${100 * t} ${height(t)}Q${50 + 50 * t} ${-100 + 200 * t} 100 100` : 'M0 100Q50 -100 100 100'} strokeOpacity="0.55" strokeWidth="2" strokeDasharray="0.1 8" vectorEffect="non-scaling-stroke" />
+          {shift && <path d={`M0 100Q${50 * t} ${100 - 200 * t} ${100 * t} ${height(t)}`} strokeWidth="4" vectorEffect="non-scaling-stroke" />}
         </svg>
-        <i className="sun-arc-dot left-0 top-full" />
-        <i className="sun-arc-dot left-full top-full" />
+        {shift && <><i className="sun-arc-dot left-0 top-full" /><i className="sun-arc-dot left-full top-full" /></>}
         {early !== null && <i className="sun-arc-dot sun-arc-early" style={{ left: `${early * 100}%`, top: `${height(early)}%` }} />}
         {skyPhase(now) === 'night' ? (
           <svg className="celestial moon" viewBox="-3 -3 38 38" style={{ left: `${t * 100}%`, top: `${height(t)}%` }}>

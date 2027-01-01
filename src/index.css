@@ -11,6 +11,8 @@
   --line: rgb(16 35 63 / 0.11);
   --edge: rgb(255 255 255 / 0.75);
   --axis: #b9b9c8;
+  /* Bordo dei menu: 3 a 1 sul riquadro. */
+  --field-line: #7b8aa5;
   --c-primary: #14294a;
   --c-primary-ink: #ffffff;
   --primary-soft: #e3ecf8;
@@ -53,6 +55,7 @@
   --line: rgb(255 255 255 / 0.12);
   --edge: rgb(255 255 255 / 0.1);
   --axis: #55556a;
+  --field-line: #8292b4;
   --c-primary: #f3f7ff;
   --c-primary-ink: #10233f;
   --primary-soft: #2b3a5e;
@@ -64,7 +67,8 @@
   --warn: #f3b65a;
   --warn-soft: #3d2c10;
   --in: #13834a;
-  --out: #cb3239;
+  --out: #d5383f;
+  --punch-edge: rgb(255 255 255 / 0.55);
   --absence: #8ddbee;
   --absence-soft: rgb(111 203 226 / 0.18);
   --hero-tile: linear-gradient(160deg, #1b3768, #28568f 75%, #3a6ba6);
@@ -330,9 +334,18 @@
     211px 263px, 113px 137px, 307px 283px, 89px 127px, 251px 181px,
     79px 107px, 103px 149px, 283px 347px, 97px 83px, 167px 199px,
     71px 97px, 131px 119px, 61px 73px;
-  /* Brillano tra il titolo e l'arco; dietro ai testi si attenuano, o un puntino sembrerebbe un accento. */
-  -webkit-mask-image: linear-gradient(rgb(0 0 0 / 0.25) 4rem, #000 5.5rem, #000 31%, rgb(0 0 0 / 0.2) 42%);
-  mask-image: linear-gradient(rgb(0 0 0 / 0.25) 4rem, #000 5.5rem, #000 31%, rgb(0 0 0 / 0.2) 42%);
+  /*
+   * Brillano tra la data e l'arco e ai suoi lati; al centro, dietro all'orario, non ce ne sono: un puntino
+   * sembrerebbe un accento. Le misure seguono la Home, dove le scritte iniziano tra il 24 e il 33% dello schermo.
+   */
+  mask-image:
+    linear-gradient(rgb(0 0 0 / 0.15) 4rem, black 5.5rem, black 33%, rgb(0 0 0 / 0.15) 42%),
+    radial-gradient(34% 14% at 50% 36%, transparent 78%, black);
+  mask-composite: intersect;
+}
+/* Nelle altre sezioni il testo è dappertutto: restano solo accanto al titolo. */
+.sky-stars-aside {
+  mask-image: linear-gradient(90deg, transparent 55%, black 65%), linear-gradient(black 3.5rem, transparent 4.75rem);
 }
 .cloud {
   animation: drift 90s ease-in-out infinite alternate;
@@ -425,6 +438,11 @@
 .moon {
   border-radius: 999px;
   background: var(--sky-middle, var(--bg));
+}
+
+/* Tema scuro: un filo chiaro stacca i pulsanti verde e rosso dal cielo, che al tramonto è quasi dello stesso tono. */
+:root[data-theme='dark'][data-look='sky'] .key:is(.bg-in, .bg-out) {
+  box-shadow: inset 0 0 0 1.5px var(--punch-edge);
 }
 
 /* Ore lavorate nella giornata: il colore dipende dall'ora, dalle 5 alle 23. */

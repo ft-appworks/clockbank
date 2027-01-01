@@ -4,7 +4,7 @@ import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
 import { PageHeader } from '../../components/Sky'
 import { Balance, Button, Card, Segmented } from '../../components/ui'
 import type { LedgerRow } from '../../domain/balance'
-import { formatDuration } from '../../domain/balance'
+import { formatBalance, formatDuration } from '../../domain/balance'
 import { rowsBetween, summarize } from '../../domain/stats'
 import {
   addDays, formatDayMonth, formatMonth, inSentence, monthNames, monthOf,
@@ -175,7 +175,7 @@ function MonthList({ ledger, year, onOpen }: { ledger: LedgerRow[]; year: string
               </span>
               <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
                 <span>{t.common.days(s.days)}{ticket ? ', ' : ' · '}{formatDuration(s.worked)}</span>
-                <span>{t.history.runningTotal} <Balance minutes={rows.at(-1)!.running} /></span>
+                <span>{t.history.runningTotal} {formatBalance(rows.at(-1)!.running)}</span>
               </span>
               {toComplete > 0 && (
                 <span className="mt-1 flex items-center gap-1.5 text-sm font-medium text-warn">

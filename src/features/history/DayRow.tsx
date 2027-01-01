@@ -46,7 +46,7 @@ export function SkyRow({ row, onOpen }: RowProps) {
             {nextDay && ' (+1)'} · {day.breakMinutes ? t.history.breakOf(day.breakMinutes) : t.history.noBreak}
           </span>
         )}
-        {result && <span>{t.history.runningTotal} <Balance minutes={running} className="tabular-nums" /></span>}
+        {result && <span>{t.history.runningTotal} {formatBalance(running)}</span>}
       </span>
       {day.absence && !absent && (
         <span className="mt-0.5 block text-sm font-medium text-absence">

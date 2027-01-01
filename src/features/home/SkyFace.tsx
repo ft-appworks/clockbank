@@ -36,7 +36,8 @@ export function SkyFace({ now, kind, day, due, live, label, value, detail, word 
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.floor(live.progress * 100)}
-          className="flex flex-1 flex-col justify-center"
+          // Alto al massimo come l'arco: altrimenti la riga degli orari se ne stacca appena si timbra.
+          className="flex max-h-52 flex-1 flex-col"
         >
           {hero}
         </div>

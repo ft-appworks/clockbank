@@ -538,6 +538,15 @@ test.describe('telefono in inglese', () => {
   })
 })
 
+test('Cielo: gli orari restano sotto l’arco quando si timbra', async ({ page }) => {
+  await openApp(page, rome(DAY, '08:15'))
+  const row = page.getByText('Ingresso', { exact: true })
+  const before = (await row.boundingBox())!.y
+  await button(page, 'Timbra entrata').click()
+  await expect(page.getByTestId('status')).toHaveText('In servizio')
+  expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(12)
+})
+
 test('Ticket: nei giorni senza ore da fare il cartellino mostra la settimana', async ({ page }) => {
   const week = page.getByText('Ore di questa settimana')
   const settings = { background: 'plain' }

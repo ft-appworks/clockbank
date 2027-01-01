@@ -31,7 +31,7 @@ export const SKY: Record<'light' | 'dark', Record<SkyPhase, SkyTone>> = {
     dawn: { top: '#363c78', middle: '#634c85', bottom: '#845a6a', ink: '#f3f7ff', soft: '#ece6f3', inverse: '#363c78', glass: DUSK },
     day: { top: '#14487f', middle: '#225e96', bottom: '#4b6486', ink: '#f3f7ff', soft: '#d6e4f6', inverse: '#14487f', glass: DUSK },
     sunset: { top: '#3d2f70', middle: '#7a4468', bottom: '#935340', ink: '#f3f7ff', soft: '#f6e8e6', inverse: '#3d2f70', glass: DUSK },
-    night: { top: '#070a1c', middle: '#111a3e', bottom: '#2b2c5c', ink: '#f3f7ff', soft: '#bcc6e2', inverse: '#070a1c', glass: 'rgb(13 22 48 / 0.6)' },
+    night: { top: '#070a1c', middle: '#111a3e', bottom: '#2b2c5c', ink: '#f3f7ff', soft: '#bcc6e2', inverse: '#070a1c', glass: 'rgb(17 25 56 / 0.95)' },
   },
 }
 

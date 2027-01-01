@@ -34,7 +34,7 @@ export function MonthNav({
   const inRange = (m: MonthKey) => years.includes(Number(m.slice(0, 4)))
   const nextDisabled = !inRange(next) || (!yearOnly && next > last)
   const arrow = 'key press grid size-12 shrink-0 place-items-center rounded-2xl bg-card text-ink disabled:opacity-35 ticket:size-11'
-  const select = 'min-h-12 w-full appearance-none rounded-2xl bg-card px-1 text-center font-semibold text-ink ticket:min-h-11 ticket:border ticket:border-(--field-line)'
+  const select = 'min-h-12 w-full appearance-none rounded-2xl border border-(--field-line) bg-card px-1 text-center font-semibold text-ink ticket:min-h-11'
   return (
     <div className="flex gap-2">
       <button type="button" className={arrow} disabled={!inRange(previous)} onClick={() => onChange(previous)} aria-label={yearOnly ? t.month.previousYear : t.month.previousMonth}>
