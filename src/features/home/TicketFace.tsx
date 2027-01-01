@@ -4,6 +4,7 @@ import { cx } from '../../components/ui'
 import { instantTime, minutesBetween, toInstant, type Instant } from '../../domain/time'
 import { expectedExit } from '../../domain/workday'
 import { t } from '../../i18n'
+import { WeekHours } from '../stats/StatsPage'
 import type { FaceProps } from './SkyFace'
 
 /** Ticket: il turno come un cartellino, con gli orari timbrati sul tagliando. */
@@ -32,6 +33,8 @@ export function TicketFace({
         {kind === 'complete' && day?.clockIn && due > 0 && (
           <div className="flex flex-1 flex-col pt-5 short:pt-2"><Hours from={day.clockIn} to={expectedExit(day)!} progress={1} /></div>
         )}
+        {/* Senza ore da fare non c'è un turno da disegnare: al suo posto, la settimana. */}
+        {(due === 0 || kind === 'absent' || kind === 'incomplete') && <div className="week-room mt-5 short:mt-2"><WeekHours tall /></div>}
       </div>
 
       {kind !== 'absent' && (

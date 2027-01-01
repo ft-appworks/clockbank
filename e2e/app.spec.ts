@@ -538,6 +538,19 @@ test.describe('telefono in inglese', () => {
   })
 })
 
+test('Ticket: nei giorni senza ore da fare il cartellino mostra la settimana', async ({ page }) => {
+  const week = page.getByText('Ore di questa settimana')
+  const settings = { background: 'plain' }
+  await openApp(page, rome('2027-01-06', '10:00'), { days: [{ date: '2027-01-04', in: '08:15', out: '17:15' }], settings })
+  await expect(page.getByTestId('hero-time')).toHaveText('Epifania')
+  await expect(week).toBeVisible()
+  await expect(week.locator('xpath=following-sibling::p')).toHaveText('8h 15min')
+  // Con un turno da fare tornano gli scomparti delle ore.
+  await openApp(page, rome('2027-01-07', '08:00'), { settings })
+  await expect(page.getByTestId('hero-time')).toHaveText('16:45')
+  await expect(week).toBeHidden()
+})
+
 test('aspetto Ticket, poi di nuovo Cielo, e santo patrono', async ({ page }) => {
   await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
   const look = page.locator('html')

@@ -40,9 +40,7 @@ export function StatsPage() {
   const planned = useMemo(() => plannedPeriods(days, today, settings), [days, today, settings])
   const absences = Object.entries(absenceTotals(days, year, today)) as [AbsenceKind, AbsenceTotal][]
 
-  const monday = weekStart(today)
-  const weekRows = rowsBetween(ledger, monday, addDays(monday, 6))
-  const week = summarize(weekRows)
+  const week = useWeek()
   const { from, to } = monthRange(month)
   const monthRows = rowsBetween(ledger, from, to)
   const s = summarize(monthRows)
@@ -74,11 +72,7 @@ export function StatsPage() {
 
       {ticket && (
         <Card className="mt-4 px-5 py-4 max-[349px]:px-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-muted">{t.stats.thisWeek}</p>
-            <p className="text-xl font-bold tracking-tight">{formatDuration(week.worked)}</p>
-          </div>
-          <WeekSlots rows={weekRows} monday={monday} today={today} />
+          <WeekHours />
         </Card>
       )}
 
@@ -109,7 +103,7 @@ export function StatsPage() {
                 <p className="text-sm text-muted">{t.stats.thisWeek}</p>
                 <p className="mt-0.5 text-xl font-semibold tracking-tight">{formatDuration(week.worked)}</p>
               </div>
-              <WeekBars rows={weekRows} monday={monday} today={today} />
+              <WeekBars week={week} />
             </Card>
             {!isFuture && tiles}
           </div>
@@ -204,10 +198,17 @@ function Ridge({ points, ticket }: { points: TrendPoint[]; ticket: boolean }) {
   )
 }
 
+/** La settimana in corso: il totale e i minuti lavorati da lunedì a domenica. */
+function useWeek() {
+  const { ledger } = useData()
+  const today = useToday()
+  const monday = weekStart(today)
+  const rows = t.stats.weekInitials.map((_, i) => ledger.find((r) => r.day.date === addDays(monday, i)))
+  return { monday, today, rows, minutes: rows.map((r) => r?.result?.worked ?? 0), worked: summarize(rows.filter((r) => r !== undefined)).worked }
+}
+
 /** Ore lavorate giorno per giorno, da lunedì a domenica. */
-function WeekBars({ rows, monday, today }: { rows: LedgerRow[]; monday: DateKey; today: DateKey }) {
-  const worked = t.stats.weekInitials.map((_, i) =>
-    rows.find((r) => r.day.date === addDays(monday, i))?.result?.worked ?? 0)
+function WeekBars({ week: { monday, today, minutes: worked } }: { week: ReturnType<typeof useWeek> }) {
   const highest = Math.max(480, ...worked)
   return (
     <div className="flex h-20 justify-between gap-1" aria-hidden>
@@ -221,21 +222,34 @@ function WeekBars({ rows, monday, today }: { rows: LedgerRow[]; monday: DateKey;
   )
 }
 
-/** La settimana come un portaoggetti a sette scomparti: ognuno si riempie con le ore lavorate quel giorno. */
-function WeekSlots({ rows, monday, today }: { rows: LedgerRow[]; monday: DateKey; today: DateKey }) {
-  const worked = t.stats.weekInitials.map((_, i) =>
-    rows.find((r) => r.day.date === addDays(monday, i))?.result?.worked ?? 0)
-  const highest = Math.max(480, ...worked)
+/**
+ * Ticket: la settimana come un portaoggetti a sette scomparti, che si riempiono con le ore lavorate.
+ * Dove non ci sono ore resta il segno usato dal calendario. `tall`: gli scomparti occupano l'altezza disponibile.
+ */
+export function WeekHours({ tall }: { tall?: boolean }) {
+  const { patronSaint } = useData().settings
+  const { monday, today, rows, minutes, worked } = useWeek()
+  const highest = Math.max(480, ...minutes)
   return (
-    <div className="mt-3 grid grid-cols-7 gap-1.5" aria-hidden>
-      {worked.map((minutes, i) => (
-        <span key={i} className="grid gap-1 text-center text-sm">
-          <span className="slot h-16" style={{ '--tint': `var(--day-${i + 1})` } as CSSProperties}>
-            <i style={{ transform: `scaleY(${minutes / highest})` }} />
-          </span>
-          <span className={addDays(monday, i) === today ? 'font-bold' : 'text-muted'}>{t.stats.weekInitials[i]}</span>
-        </span>
-      ))}
+    <div className={cx('flex flex-col gap-3', tall && 'h-full max-h-88 w-full')}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-muted">{t.stats.thisWeek}</p>
+        <p className="text-xl font-bold tracking-tight">{formatDuration(worked)}</p>
+      </div>
+      <div className={cx('grid grid-cols-7 gap-1.5', tall ? 'min-h-0 flex-1' : 'h-22')} aria-hidden>
+        {rows.map((row, i) => {
+          const date = addDays(monday, i)
+          return (
+            <span key={date} className="flex min-h-0 flex-col gap-1 text-center text-sm">
+              <span className="slot grid min-h-0 flex-1 place-items-center" style={{ '--tint': `var(--day-${i + 1})` } as CSSProperties}>
+                <i style={{ transform: `scaleY(${minutes[i]! / highest})` }} />
+                {!minutes[i] && <span className="text-xl font-bold">{cellOf(date, row, patronSaint).text}</span>}
+              </span>
+              <span className={date === today ? 'font-bold' : 'text-muted'}>{t.stats.weekInitials[i]}</span>
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }
