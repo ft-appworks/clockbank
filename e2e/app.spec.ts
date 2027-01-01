@@ -548,18 +548,24 @@ test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page 
     }],
   }
   await page.clock.install({ time: rome(DAY, '09:00') })
+  await page.addInitScript(() => {
+    // Sul prototipo: Safari può ricreare navigator.storage e perdere ciò che gli si aggiunge.
+    StorageManager.prototype.persist = async () => {
+      document.documentElement.dataset.persisted = 'true'
+      return true
+    }
+  })
   await page.goto('/')
-  const persisted = page.evaluate(() => new Promise<void>((done) => {
-    navigator.storage.persist = async () => { done(); return true }
-  }))
   if (info.project.name === 'iphone') await button(page, 'Continua comunque nel browser').click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-persisted')
   await page.getByLabel('Scegli il file di backup').setInputFiles({
     name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
   })
   await expect(button(page, 'Unisci')).toHaveCount(0)
   await button(page, 'Ripristina').click()
   await expect(total(page)).toHaveText('+1h 30min')
-  await persisted // Anche senza passare da "Inizia" si chiede al telefono di conservare i dati.
+  // Anche senza passare da "Inizia" si chiede al telefono di conservare i dati.
+  await expect(page.locator('html')).toHaveAttribute('data-persisted', 'true')
 })
 
 test("avviso all'orario di uscita e promemoria in calendario", async ({ page }) => {
