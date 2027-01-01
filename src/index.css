@@ -416,6 +416,9 @@
 /* Disco pieno: coprendo la linea e il puntino, la falce resta leggibile. */
 .moon {
   border-radius: 999px;
+  background: #4a57a6;
+}
+:root[data-theme='dark'] .moon {
   background: var(--sky-middle, var(--bg));
 }
 

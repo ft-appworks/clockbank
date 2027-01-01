@@ -34,11 +34,11 @@ export function Sky() {
   if (!phase) return null
   return (
     <div className="sky" aria-hidden>
-      {dark || phase === 'night' ? (
+      {phase === 'night' ? (
         <div className="sky-stars" />
       ) : (
         ['top-[2%] left-[48%] w-28', 'top-[11%] left-[-8%] w-24 [animation-duration:110s]', 'top-[40%] left-[82%] w-28 [animation-duration:140s]'].map((place) => (
-          <svg key={place} viewBox="0 -2 124 48" className={cx('cloud absolute overflow-visible opacity-55', place)}>
+          <svg key={place} viewBox="0 -2 124 48" className={cx('cloud absolute overflow-visible', dark ? 'opacity-15' : 'opacity-55', place)}>
             <path d={CLOUD} fill="#fff" />
           </svg>
         ))
