@@ -5,10 +5,11 @@ import { t } from '../i18n'
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
 
+/** Chi è in credito si vede in verde; il debito resta in inchiostro, con il suo segno. */
 export const toneOf = (minutes: number) =>
-  minutes > 0 ? 'text-pos' : minutes < 0 ? 'text-neg' : 'text-muted'
+  minutes > 0 ? 'text-pos' : minutes < 0 ? 'text-ink' : 'text-muted'
 
-/** Verde, rosso o neutro; il segno rende il saldo leggibile anche senza colore. */
+/** Il segno rende il saldo leggibile anche senza colore. */
 export function Balance({
   minutes, short, plain, className,
 }: { minutes: number; short?: boolean; plain?: boolean; className?: string }) {
@@ -20,12 +21,12 @@ export function Balance({
 }
 
 const BUTTON = {
-  primary: 'bg-primary text-primary-ink',
-  soft: 'bg-primary-soft text-primary',
-  card: 'bg-card text-primary',
-  plain: 'bg-field text-ink',
-  danger: 'bg-neg-soft text-neg',
-  ghost: 'text-primary',
+  primary: 'key bg-primary text-primary-ink',
+  soft: 'key bg-card text-ink',
+  card: 'key bg-card text-ink',
+  plain: 'key bg-card text-ink',
+  danger: 'key bg-card text-neg',
+  ghost: 'press text-primary underline underline-offset-4',
 }
 
 export function Button({
@@ -36,7 +37,7 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-semibold disabled:opacity-45',
+        'inline-flex min-h-12 items-center justify-center gap-2 px-5 font-semibold',
         BUTTON[tone],
         className,
       )}
@@ -45,13 +46,13 @@ export function Button({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('rounded-3xl bg-card', className)}>{children}</div>
+  return <div className={cx('label bg-card', className)}>{children}</div>
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 px-1 text-sm font-semibold text-muted">{title}</h2>
+    <section className="mt-7">
+      <h2 className="mb-2 text-lg font-bold tracking-tight">{title}</h2>
       {children}
     </section>
   )
@@ -92,7 +93,7 @@ export function Sheet({
             type="button"
             onClick={leave}
             aria-label={t.common.close}
-            className="press -mr-1 grid size-12 shrink-0 place-items-center rounded-full bg-field text-muted"
+            className="key -mr-1 grid size-11 shrink-0 place-items-center bg-card text-ink"
           >
             <X size={20} />
           </button>
@@ -145,7 +146,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="seg flex rounded-2xl bg-(--seg) p-1">
+    <div role="group" aria-label={label} className="seg flex rounded-2xl bg-field p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -153,8 +154,8 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-11 flex-1 rounded-xl px-2 text-sm font-semibold transition-colors',
-            o.value === value ? 'bg-selected text-ink shadow-sm' : 'text-muted',
+            'min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold whitespace-nowrap',
+            o.value === value ? 'bg-selected text-ink shadow-[0_0_0_1px_var(--axis)]' : 'text-muted',
           )}
         >
           {o.label}
@@ -171,8 +172,8 @@ export function Chip({ active, className, ...props }: ButtonHTMLAttributes<HTMLB
       aria-pressed={active}
       {...props}
       className={cx(
-        'press min-h-12 rounded-2xl px-2 text-[0.95rem] font-semibold',
-        active ? 'bg-primary text-primary-ink' : 'bg-field text-ink',
+        'key min-h-12 px-2 text-[0.95rem] font-semibold',
+        active ? 'bg-primary-soft text-pos [--rim:var(--primary-deep)]' : 'bg-card text-ink',
         className,
       )}
     />

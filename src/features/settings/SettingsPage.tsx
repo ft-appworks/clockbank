@@ -117,7 +117,7 @@ export function SettingsPage() {
       <Section title={t.settings.alerts}>
         <Card className="divide-y divide-line overflow-hidden">
           <label className="flex min-h-14 items-center gap-4 px-5 py-3">
-            <BellRing size={20} className="shrink-0 text-primary" aria-hidden />
+            <BellRing size={20} className="shrink-0 text-muted" aria-hidden />
             <span className="flex-1">{t.settings.exitAlert}</span>
             <input
               type="checkbox"
@@ -128,7 +128,7 @@ export function SettingsPage() {
             />
             <span
               aria-hidden
-              className="relative h-8 w-13 shrink-0 rounded-full bg-field transition-colors after:absolute after:top-1 after:left-1 after:size-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-5 peer-checked:after:bg-primary-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+              className="relative h-8 w-13 shrink-0 rounded-full border border-(--edge) bg-field after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-card after:shadow-[0_0_0_1px_var(--axis)] after:transition-transform after:duration-150 peer-checked:border-(--primary-deep) peer-checked:bg-primary peer-checked:after:translate-x-5 peer-checked:after:bg-primary-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--focus)"
             />
           </label>
           {settings.exitAlert && permission === 'default' && (
@@ -153,7 +153,7 @@ export function SettingsPage() {
               : t.settings.noBackup
           } onClick={() => void backup()} />
           <label className="press flex min-h-14 items-center gap-4 px-5 py-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary">
-            <HardDriveUpload size={20} className="shrink-0 text-primary" aria-hidden />
+            <HardDriveUpload size={20} className="shrink-0 text-muted" aria-hidden />
             <span className="flex-1">{t.settings.restore}</span>
             {restore.input}
             <ChevronRight size={18} className="text-muted" aria-hidden />
@@ -221,7 +221,7 @@ function Row({
 }: { icon: LucideIcon; label: string; value?: ReactNode; detail?: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="press flex min-h-14 w-full items-center gap-4 px-5 py-3 text-left">
-      <Icon size={20} className="shrink-0 text-primary" aria-hidden />
+      <Icon size={20} className="shrink-0 text-muted" aria-hidden />
       <span className="flex-1">
         {label}
         {detail && <span className="block text-sm text-muted">{detail}</span>}

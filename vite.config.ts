@@ -54,6 +54,7 @@ const thirdPartyLicenses = (): Plugin => ({
       }
     }
     const texts = new Set([...folders].map(licenseOf))
+    texts.add(`Fonts: Schibsted Grotesk, DM Mono (OFL-1.1)\n\n${readFileSync('src/fonts/OFL.txt', 'utf8').trim()}`)
     this.emitFile({
       type: 'asset',
       fileName: 'third-party-licenses.txt',
@@ -86,8 +87,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f5f5fa',
-        theme_color: '#f5f5fa',
+        background_color: '#f7f4eb',
+        theme_color: '#f7f4eb',
         categories: ['productivity'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -96,7 +97,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\.txt$/],
         cleanupOutdatedCaches: true,
