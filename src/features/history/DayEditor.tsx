@@ -62,6 +62,7 @@ function EditorForm({
   const [saving, setSaving] = useState(false)
 
   const [touched, setTouched] = useState(Boolean(original))
+  const [initial] = useState(draft)
 
   const change = (patch: Partial<DayDraft>) => {
     setFailure(null)
@@ -117,14 +118,18 @@ function EditorForm({
   }
 
   return (
-    <Sheet title={original ? formatFullDay(original.date) : t.history.addDay} onClose={onClose}>
+    <Sheet
+      title={original ? formatFullDay(original.date) : t.history.addDay}
+      unsaved={JSON.stringify(draft) !== JSON.stringify(initial)}
+      onClose={onClose}
+    >
       <form
-        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
           void save()
         }}
       >
+        <div className="grid gap-4">
         <Field label={t.editor.date}>
           <input
             type="date"
@@ -172,7 +177,7 @@ function EditorForm({
             />
             {absence.minutes !== null && (
               <DurationInput
-                label={t.editor.hoursOf(absenceLabel(absence.kind))}
+                label={t.editor.absenceHours}
                 value={absence.minutes}
                 onChange={(minutes) => change({ absence: { ...absence, minutes } })}
               />
@@ -232,7 +237,9 @@ function EditorForm({
             onChange={(e) => change({ note: e.target.value })}
           />
         </Field>
+        </div>
 
+        <div className="sheet-actions mt-4">
         <div aria-live="polite">
           {result ? (
             <div className="flex items-center justify-between rounded-2xl bg-field px-4 py-3">
@@ -261,6 +268,7 @@ function EditorForm({
             </Button>
           )}
           <Button type="submit" className="flex-1" disabled={saving || Boolean(existing)}>{t.common.save}</Button>
+        </div>
         </div>
       </form>
     </Sheet>

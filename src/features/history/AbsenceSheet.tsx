@@ -59,14 +59,14 @@ export function AbsenceSheet({ from: initial, onClose }: { from: DateKey; onClos
   }
 
   return (
-    <Sheet title={t.common.markAbsence} onClose={onClose}>
+    <Sheet title={t.common.markAbsence} unsaved={kind !== 'ferie' || hourly || note !== '' || from !== initial || to !== initial} onClose={onClose}>
       <form
-        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
           void save()
         }}
       >
+        <div className="grid gap-4">
         <div role="group" aria-label={t.absence.type} className="grid grid-cols-3 gap-2">
           {KINDS.map((k) => (
             <Chip key={k} active={k === kind} className="px-1! text-sm!" onClick={() => { setKind(k); setError(null) }}>
@@ -97,7 +97,7 @@ export function AbsenceSheet({ from: initial, onClose }: { from: DateKey; onClos
               onChange={(v) => setHourly(v === 'hours')}
               options={[{ value: 'day', label: t.common.wholeDay }, { value: 'hours', label: t.common.byHours }]}
             />
-            {partial && <DurationInput label={t.absence.hoursPerDay(label)} value={minutes} onChange={setMinutes} />}
+            {partial && <DurationInput label={t.absence.hoursPerDay} value={minutes} onChange={setMinutes} />}
           </div>
         )}
         <Field label={t.absence.note}>
@@ -106,12 +106,12 @@ export function AbsenceSheet({ from: initial, onClose }: { from: DateKey; onClos
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
-        {error ? (
-          <p role="alert" className="rounded-2xl bg-neg-soft px-4 py-3 font-medium text-neg">{error}</p>
-        ) : (
-          <p className="px-1 text-sm text-muted">{t.absence.effect[kind]} {t.absence.skipRule}</p>
-        )}
-        <Button type="submit" disabled={saving}>{t.absence.mark(label)}</Button>
+        <p className="px-1 text-sm text-muted">{t.absence.effect[kind]} {t.absence.skipRule}</p>
+        </div>
+        <div className="sheet-actions mt-4">
+          {error && <p role="alert" className="rounded-2xl bg-neg-soft px-4 py-3 font-medium text-neg">{error}</p>}
+          <Button type="submit" disabled={saving}>{t.absence.mark(label)}</Button>
+        </div>
       </form>
     </Sheet>
   )

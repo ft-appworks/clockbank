@@ -6,6 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
 import { PageHeader } from '../../components/Sky'
 import { useToast } from '../../components/Toast'
+import { useUpdate } from '../../components/UpdatePrompt'
 import { Balance, Button, Card, Chip, ConfirmSheet, DurationInput, Section, Segmented, Sheet } from '../../components/ui'
 import { backupFileName, createBackup, undoRestore } from '../../data/backup'
 import { toCsv } from '../../data/csv'
@@ -25,6 +26,7 @@ type Editing = 'schedule' | 'patron' | 'initial' | 'undo-restore' | null
 export function SettingsPage() {
   const { settings, ledger } = useData()
   const toast = useToast()
+  const update = useUpdate()
   const { canPrompt, install } = useInstall()
   const [editing, setEditing] = useState<Editing>(null)
   const [permission, setPermission] = useState(() =>
@@ -47,7 +49,7 @@ export function SettingsPage() {
     }
   }
 
-  /** Se c'è una versione nuova, l'avviso con "Aggiorna" lo mostra UpdatePrompt. */
+  /** Se c'è una versione nuova, la riga diventa il pulsante per installarla. */
   const checkUpdate = async () => {
     setChecking(true)
     try {
@@ -183,7 +185,12 @@ export function SettingsPage() {
 
       <Section title={t.settings.version}>
         <Card className="overflow-hidden">
-          <Row icon={RefreshCw} label={t.update.check} detail={checking ? t.update.checking : `ClockBank ${__APP_VERSION__}`} onClick={() => void checkUpdate()} />
+          <Row
+            icon={RefreshCw}
+            label={update ? t.update.apply : t.update.check}
+            detail={checking && !update ? t.update.checking : `ClockBank ${__APP_VERSION__}`}
+            onClick={update ?? (() => void checkUpdate())}
+          />
         </Card>
       </Section>
 

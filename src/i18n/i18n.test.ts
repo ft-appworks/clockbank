@@ -57,3 +57,13 @@ describe('date e nomi seguono la lingua', () => {
     expect(t.home.punchIn).toBe('Clock in')
   })
 })
+
+test('frasi composte corrette con ogni mese, giorno e quantità', () => {
+  setLanguage('it')
+  expect(it.home.othersPending(1)).toBe(" (e un'altra da completare)")
+  expect(it.home.othersPending(2)).toBe(' (e altre 2 da completare)')
+  expect(it.restore.onDevice(1)).toBe("Sul telefono ora ce n'è 1.")
+  expect(it.schedule.dueOn('Domenica')).toBe('Ore dovute di domenica')
+  expect(it.history.emptyMonth('agosto 2027')).toBe('Nessuna timbratura in agosto 2027.')
+  expect(it.history.weekOf('11 gen')).toBe('Settimana da lunedì 11 gen')
+})

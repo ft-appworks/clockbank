@@ -3,7 +3,7 @@ import {
   addDays, formatLongDay, inSentence, instantMs, instantTime, isDateKey, minutesBetween, romeInstant,
   type DateKey, type Instant,
 } from './time'
-import { absenceLabel, MAX_SHIFT_MINUTES, type Absence, type WorkDay } from './workday'
+import { MAX_SHIFT_MINUTES, type Absence, type WorkDay } from './workday'
 import { formatDuration } from './balance'
 
 export interface DayDraft {
@@ -63,11 +63,8 @@ export function validateDraft(
   if (!inRange(draft.targetMinutes, LIMITS.target)) return t.errors.dueTooLong
   const { absence } = draft
   if (absence && absence.minutes !== null) {
-    const label = absenceLabel(absence.kind)
-    if (absence.minutes <= 0) return t.errors.absenceHours(label)
-    if (absence.minutes >= draft.targetMinutes) {
-      return t.errors.absenceWholeDay(label)
-    }
+    if (absence.minutes <= 0) return t.errors.absenceHours
+    if (absence.minutes >= draft.targetMinutes) return t.errors.absenceWholeDay
   }
 
   const times = resolveTimes(draft)

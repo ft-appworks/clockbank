@@ -31,15 +31,15 @@ export function ScheduleSheet({ schedule, onClose }: { schedule: WeekSchedule; o
     setDraft((d) => d.map((s, i) => (i === selected ? { ...s, ...patch } : s)))
 
   return (
-    <Sheet title={t.settings.schedule} onClose={onClose}>
+    <Sheet title={t.settings.schedule} unsaved={JSON.stringify(draft) !== JSON.stringify(schedule)} onClose={onClose}>
       <form
-        className="grid gap-4"
         onSubmit={async (e) => {
           e.preventDefault()
           await updateSettings({ schedule: draft })
           onClose()
         }}
       >
+        <div className="grid gap-4">
         <div role="group" aria-label={t.schedule.day} className="grid grid-cols-7 gap-1.5">
           {names.map((name, i) => (
             <Chip key={name} active={i === selected} className="px-0!" aria-label={name} onClick={() => setSelected(i)}>
@@ -69,7 +69,8 @@ export function ScheduleSheet({ schedule, onClose }: { schedule: WeekSchedule; o
         <p className="px-1 text-sm text-muted">
           {t.schedule.hint}
         </p>
-        <Button type="submit">{t.common.save}</Button>
+        </div>
+        <div className="sheet-actions mt-4"><Button type="submit">{t.common.save}</Button></div>
       </form>
     </Sheet>
   )

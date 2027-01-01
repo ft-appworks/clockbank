@@ -149,7 +149,7 @@ describe('validazione delle assenze', () => {
     ['ferie intere senza orari', whole('ferie'), null],
     ['ferie future', { ...whole('ferie'), date: '2027-08-09' }, null],
     ['permesso a ore in attesa', { absence: { kind: 'permesso', minutes: 120 } }, null],
-    ['permesso a ore vuoto', { absence: { kind: 'permesso', minutes: 0 } }, /quante ore di permesso/],
+    ['permesso a ore vuoto', { absence: { kind: 'permesso', minutes: 0 } }, /quante ore di assenza/],
     ['permesso che copre tutto', { absence: { kind: 'permesso', minutes: 480 } }, /Giornata intera/],
     ['lavoro senza orari', {}, /almeno/],
   ] as [string, Partial<DayDraft>, RegExp | null][])('%s', (_n, patch, expected) => {

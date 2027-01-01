@@ -12,6 +12,7 @@
   --primary: #5546d6;
   --primary-ink: #ffffff;
   --primary-soft: #ebe9fb;
+  --selected: #ffffff;
   --pos: #0b7540;
   --pos-soft: #dcf3e6;
   --neg: #c1272d;
@@ -45,6 +46,7 @@
   --primary: #8f83f5;
   --primary-ink: #121019;
   --primary-soft: #2a2650;
+  --selected: #45455c;
   --pos: #4fd08a;
   --pos-soft: #143524;
   --neg: #ff8583;
@@ -75,6 +77,7 @@
   --color-primary: var(--primary);
   --color-primary-ink: var(--primary-ink);
   --color-primary-soft: var(--primary-soft);
+  --color-selected: var(--selected);
   --color-pos: var(--pos);
   --color-pos-soft: var(--pos-soft);
   --color-neg: var(--neg);
@@ -118,6 +121,9 @@
   textarea {
     font-size: 16px;
   }
+  .field::placeholder {
+    color: var(--muted);
+  }
   /* Su iPhone il valore è centrato e, se il campo è vuoto, non occupa altezza. */
   input::-webkit-date-and-time-value {
     min-height: 1.5em;
@@ -144,6 +150,11 @@
   @apply box-border min-h-12 w-full max-w-full min-w-0 appearance-none rounded-2xl border border-transparent bg-field px-4 text-ink;
 }
 
+/* Resta in fondo al pannello mentre i campi scorrono: "Salva" è sempre a portata. */
+@utility sheet-actions {
+  @apply sticky bottom-0 -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] grid gap-3 border-t border-line bg-card px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))];
+}
+
 @utility press {
   transition: transform 140ms ease, background-color 160ms ease, opacity 160ms ease;
   &:active:not(:disabled) {
@@ -164,6 +175,8 @@
   color: var(--ink);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Un campo scelto da tastiera non finisce sotto i pulsanti fissi. */
+  scroll-padding-bottom: 10rem;
 }
 .sheet[open] {
   animation: sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);

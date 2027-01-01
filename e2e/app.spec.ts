@@ -151,7 +151,7 @@ test('uscita dimenticata: non altera il saldo e si completa dalla Home', async (
   await expect(button(page, 'Timbra entrata')).toBeVisible()
   await button(page, /Mer 13 gen: manca l'uscita/).click()
   await page.getByLabel('Uscita').fill('16:45')
-  await expect(page.getByRole('dialog')).toContainText('Lavorato 7h 45min')
+  await expect(page.getByRole('dialog')).toContainText('Lavorate 7h 45min')
   await button(page, 'Salva').click()
   await expect(total(page)).toHaveText('+0h 15min')
   await expect(page.getByText(/manca l'uscita/)).toHaveCount(0)
@@ -250,6 +250,35 @@ test('aggiunta manuale: errori spiegati, notte riconosciuta, data già presente'
   await expect(page.getByTestId('day-2027-01-13')).toContainText('(+1)')
 })
 
+test('modifica di una giornata: "Salva" sempre visibile, conferma prima di perdere le modifiche', async ({ page }) => {
+  await openApp(page, rome(DAY, '18:00'), { days: SAMPLE, route: 'storico' })
+  const open = () => page.getByTestId('day-2027-01-13').click()
+  const note = page.getByLabel('Note')
+  await open()
+  await expect(button(page, 'Salva')).toBeInViewport({ ratio: 1 })
+  await button(page, 'Chiudi').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0) // Nessuna modifica, nessuna domanda.
+
+  await open()
+  await note.fill('Riunione')
+  await page.mouse.click(200, 5) // Un tocco fuori dal pannello.
+  await button(page, 'Continua a modificare').click()
+  await expect(note).toHaveValue('Riunione')
+  await button(page, 'Chiudi').click()
+  await button(page, 'Esci senza salvare').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await open()
+  await expect(note).toHaveValue('')
+})
+
+test('il mese scelto nello Storico resta quando cambi sezione', async ({ page }) => {
+  await openApp(page, rome(DAY, '18:00'), { days: SAMPLE, route: 'storico' })
+  await button(page, 'Mese precedente').click()
+  await goTo(page, 'Home')
+  await goTo(page, 'Storico')
+  await expect(page.getByTestId('day-2026-12-30')).toBeVisible()
+})
+
 test('filtri per mese e anno: i saldi progressivi non cambiano', async ({ page }) => {
   await openApp(page, rome(DAY, '08:00'), { days: SAMPLE, route: 'storico' })
   await page.getByLabel('Mese', { exact: true }).selectOption('12')
@@ -268,8 +297,8 @@ test('statistiche: valori, calendario e grafico', async ({ page }) => {
   })
   await expect(page.getByTestId('stats-total')).toHaveText('+4h 20min')
   for (const [label, value] of [
-    ['Ore questa settimana', '24h 25min'], ['Ore lavorate', '51h 10min'], ['Giorni lavorati', '7'],
-    ['Straordinari', '+4h 05min'], ['Minuti in negativo', '-0h 55min'], ['Saldo mensile', '+3h 10min'],
+    ['Ore di questa settimana', '24h 25min'], ['Ore lavorate', '51h 10min'], ['Giorni lavorati', '7'],
+    ['Straordinari', '+4h 05min'], ['Ore in negativo', '-0h 55min'], ['Saldo mensile', '+3h 10min'],
     ['Media giornaliera', '7h 19min'],
   ] as const) {
     await expect(page.getByText(label, { exact: true }).locator('xpath=following-sibling::p')).toHaveText(value)
@@ -295,7 +324,7 @@ test('orario settimanale: vale da ora in poi e preserva lo storico', async ({ pa
   await page.getByLabel('Ore dovute, ore').fill('7')
   await page.getByLabel('Ore dovute, minuti').fill('12')
   await button(page, 'Salva').click()
-  await expect(button(page, /Orario settimanale/)).toContainText('Diverso nei giorni')
+  await expect(button(page, /Orario settimanale/)).toContainText('Varia in base al giorno')
   await goTo(page, 'Home')
   await expect(total(page)).toHaveText('+0h 15min')
   await button(page, 'Timbra entrata').click()
@@ -331,7 +360,7 @@ test('periodo di ferie: salta festivi e fine settimana, si annulla in blocco', a
   await button(page, 'Assenza').click()
   await page.getByLabel('Dal').fill('2027-01-04')
   await page.getByLabel('Al', { exact: true }).fill('2027-01-10')
-  await button(page, 'Segna ferie').click()
+  await button(page, 'Segna come ferie').click()
   await expect(page.getByText('Ferie: 4 giorni segnati. Saltati: 1 festivo, 2 senza ore dovute')).toBeVisible()
   await button(page, 'Mese successivo').click()
   await expect(page.getByTestId('day-2027-01-04')).toContainText('In programma')
@@ -356,7 +385,7 @@ test('timbrare in un giorno di ferie chiede conferma', async ({ page }) => {
   await openApp(page, rome(DAY, '08:15'), { days: [{ date: DAY, absence: { kind: 'ferie', minutes: null } }] })
   await expect(page.getByTestId('hero-time')).toHaveText('Ferie')
   await button(page, 'Timbra entrata').click()
-  await expect(page.getByRole('dialog')).toContainText('Oggi è segnato come ferie')
+  await expect(page.getByRole('dialog')).toContainText('Assenza di oggi: ferie')
   await page.getByRole('dialog').getByRole('button', { name: 'Timbra entrata' }).click()
   await expect(page.getByTestId('hero-time')).toHaveText('17:00')
 })
@@ -377,7 +406,7 @@ test('permesso a ore dallo storico: anticipa l’uscita di oggi', async ({ page 
   await button(page, 'Assenza').click()
   await button(page, 'Permesso').click()
   await button(page, 'A ore').click()
-  await button(page, 'Segna permesso').click()
+  await button(page, 'Segna come permesso').click()
   await expect(page.getByTestId(`day-${DAY}`)).toContainText('Permesso 2h 00min')
   await goTo(page, 'Home')
   await jumpTo(page, rome(DAY, '08:15'))
@@ -393,7 +422,7 @@ test('dalle Statistiche: ferie nel mese successivo, elenco ed eliminazione in bl
   await button(page, 'Lunedì 4 gennaio').click()
   await page.getByLabel('Al', { exact: true }).fill('2027-01-08')
   await page.getByLabel('Nota (facoltativa)').fill('Montagna')
-  await page.getByRole('dialog').getByRole('button', { name: 'Segna ferie' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Segna come ferie' }).click()
   const period = page.getByTestId('period')
   await expect(period).toHaveText(/4 gen - 8 gen\s*Ferie\s*4 giorni · Montagna/)
   await expect(page.getByTestId('stats-total')).toHaveText('+1h 30min')
@@ -408,15 +437,15 @@ test('dalle Statistiche: ferie nel mese successivo, elenco ed eliminazione in bl
 
 test('dalle Statistiche: riposo e altro con nota', async ({ page }) => {
   await openApp(page, rome(DAY, '10:00'), { route: 'statistiche' })
-  await button(page, 'Segna ferie, riposi o altro').click()
+  await button(page, 'Segna assenza').click()
   await button(page, 'Riposo').click()
   await page.getByLabel('Dal').fill('2027-01-23') // sabato, scelto apposta
-  await button(page, 'Segna riposo').click()
+  await button(page, 'Segna come riposo').click()
   await expect(page.getByTestId('period')).toContainText('Sab 23 gen')
   await button(page, 'Lunedì 25 gennaio').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Altro' }).click()
   await page.getByLabel('Nota (facoltativa)').fill('Corso sicurezza')
-  await button(page, 'Segna altro').click()
+  await button(page, 'Segna come altro').click()
   await expect(page.getByTestId('period').nth(1)).toContainText('Corso sicurezza')
   await expect(page.getByTestId('stats-total')).toHaveText('0h 00min')
 })
@@ -466,7 +495,7 @@ test('inglese: si sceglie nelle Impostazioni, resta, e non lascia frasi in itali
   await close()
   await goTo(page, 'Stats')
   expect(await leftovers(), 'Stats').toEqual([])
-  await button(page, 'Add vacation, rest or other').click()
+  await button(page, 'Add absence').click()
   expect(await leftovers(), 'Add absence').toEqual([])
   await close()
   await goTo(page, 'History')
@@ -603,7 +632,7 @@ test("avviso all'orario di uscita e promemoria in calendario", async ({ page }) 
   await expect(page.getByRole('link', { name: 'Google Calendar' })).toHaveAttribute('href', /20270114T160000Z/)
   await button(page, 'Chiudi').click()
   await page.clock.runFor(10 * 60_000 + 1000)
-  await expect(page.getByText('Sono le 17:00: puoi uscire')).toBeVisible()
+  await expect(page.getByText('Ore 17:00: puoi uscire')).toBeVisible()
 })
 
 test('tema scuro ricordato alla riapertura', async ({ page }) => {
@@ -668,7 +697,7 @@ for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en'
       ['storico', () => button(page, words.history.absence).first().click()],
       ['storico', () => button(page, words.history.addDay).click()],
       ['storico', () => page.getByTestId('day-2027-01-05').click()],
-      ['statistiche', () => button(page, words.stats.markFuture).click()],
+      ['statistiche', () => button(page, words.common.markAbsence).click()],
       ['statistiche', () => page.getByTestId('period').click()],
       ['impostazioni', () => button(page, words.settings.schedule).click()],
       ['impostazioni', () => button(page, words.settings.patron).click()],
@@ -751,9 +780,9 @@ test.describe('senza rete', () => {
     await navigator.serviceWorker.ready
     await navigator.serviceWorker.register('./sw.js?nuova', { scope: './' })
   })
-  const notice = (page: Page) => page.getByText('È disponibile una nuova versione')
+  const notice = (page: Page) => button(page, 'Nuova versione: aggiorna')
 
-  test('aggiornamento: il controllo a mano, l’avviso che resta e l’installazione', async ({ page, browserName }) => {
+  test('aggiornamento: il controllo a mano, la striscia in Home e l’installazione', async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'Playwright non gestisce i service worker offline in WebKit')
     await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
@@ -762,16 +791,11 @@ test.describe('senza rete', () => {
 
     await publish(page)
     await page.clock.runFor(1000)
+    await expect(button(page, 'Installa la nuova versione')).toBeVisible()
     await goTo(page, 'Home')
     await button(page, 'Timbra entrata').click()
-    await expect(page.getByText(/Ingresso registrato/)).toBeVisible()
     await page.clock.runFor(11_000)
-    await expect(notice(page)).toBeVisible()
-    await goTo(page, 'Storico')
-    await expect(notice(page)).toBeHidden()
-    await button(page, 'Aggiungi giornata').click({ trial: true })
-    await goTo(page, 'Home')
-    await Promise.all([page.waitForEvent('load'), button(page, 'Aggiorna').click()])
+    await Promise.all([page.waitForEvent('load'), notice(page).click()])
     await expect(button(page, 'Timbra uscita')).toBeVisible()
   })
 })

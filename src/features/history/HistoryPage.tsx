@@ -1,5 +1,5 @@
 import { CalendarOff, ChevronRight, CircleAlert, Plus, StickyNote } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { availableYears, lastMonth, MonthNav } from '../../components/MonthNav'
 import { PageHeader } from '../../components/Sky'
 import { Balance, Button, Card, Segmented } from '../../components/ui'
@@ -19,11 +19,17 @@ import { DayEditor, suggestDate, type EditorTarget } from './DayEditor'
 
 type View = 'day' | 'week' | 'month'
 
+/** Il mese scelto resta mentre si passa da una sezione all'altra; il giorno dopo si riparte da quello corrente. */
+let chosen: { on: DateKey; month: MonthKey } = { on: '', month: '' }
+
 export function HistoryPage() {
   const { days, ledger } = useData()
   const today = useToday()
   const [view, setView] = useState<View>('day')
-  const [month, setMonth] = useState<MonthKey>(() => monthOf(today))
+  const [month, setMonth] = useState<MonthKey>(() => (chosen.on === today ? chosen.month : monthOf(today)))
+  useEffect(() => {
+    chosen = { on: today, month }
+  }, [today, month])
   const [editing, setEditing] = useState<EditorTarget | null>(null)
   const [addingAbsence, setAddingAbsence] = useState(false)
   const last = lastMonth(days, today)
@@ -128,7 +134,10 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} data-testid={`day-${day.date}`} className="press block w-full px-5 py-3.5 text-left">
       <span className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">{formatShortDay(day.date)}</span>
+        <span>
+          <span className="font-semibold">{formatShortDay(day.date)}</span>
+          {result && !absent && <span className="ml-2 text-sm text-muted tabular-nums">{formatDuration(result.worked)}</span>}
+        </span>
         {absent && !result?.balance ? (
           <span className="text-sm font-semibold text-absence">{kindLabel}</span>
         ) : result ? (
@@ -143,7 +152,7 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
           </span>
         )}
       </span>
-      <span className="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted">
+      <span className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-muted">
         {absent ? (
           <span>{result ? (result.balance ? t.history.fromTimeBank(kindLabel!) : t.common.wholeDay) : t.common.planned}</span>
         ) : (
@@ -152,17 +161,11 @@ function DayRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
             {nextDay && ' (+1)'} · {day.breakMinutes ? t.history.breakOf(day.breakMinutes) : t.history.noBreak}
           </span>
         )}
-        {result && !absent && <span className="tabular-nums">{formatDuration(result.worked)}</span>}
+        {result && <span>{t.history.runningTotal} <Balance minutes={running} className="tabular-nums" /></span>}
       </span>
       {day.absence && !absent && (
         <span className="mt-0.5 block text-sm font-medium text-absence">
           {kindLabel}{day.absence.minutes !== null && ` ${formatDuration(day.absence.minutes)}`}
-        </span>
-      )}
-      {result && (
-        <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
-          <span>{t.history.running}</span>
-          <Balance minutes={running} className="tabular-nums" />
         </span>
       )}
       {day.note && (
@@ -222,7 +225,7 @@ function MonthList({ ledger, year, onOpen }: { ledger: LedgerRow[]; year: string
               </span>
               <span className="mt-0.5 flex justify-between gap-3 text-sm text-muted">
                 <span>{t.common.days(s.days)} · {formatDuration(s.worked)}</span>
-                <span>{t.history.runningShort} <Balance minutes={rows.at(-1)!.running} /></span>
+                <span>{t.history.runningTotal} <Balance minutes={rows.at(-1)!.running} /></span>
               </span>
               {toComplete > 0 && (
                 <span className="mt-1 flex items-center gap-1.5 text-sm font-medium text-warn">

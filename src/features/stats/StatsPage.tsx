@@ -69,16 +69,6 @@ export function StatsPage() {
 
       <Section title={t.stats.month}>
         <MonthNav month={month} years={availableYears(days, today, last)} last={last} onChange={setMonth} />
-        {!isFuture && (
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
-            <Tile label={t.stats.days} value={s.days} />
-            <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
-            <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
-            <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
-            <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
-          </div>
-        )}
         <Calendar
           month={month}
           today={today}
@@ -92,9 +82,19 @@ export function StatsPage() {
           }}
         />
         <Button className="mt-3 w-full" onClick={() => setAbsenceFrom(isFuture ? from : today)}>
-          <CalendarOff size={18} aria-hidden /> {t.stats.markFuture}
+          <CalendarOff size={18} aria-hidden /> {t.common.markAbsence}
         </Button>
         <p className="mt-2 text-center text-sm text-muted">{t.stats.tapDay}</p>
+        {!isFuture && (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
+            <Tile label={t.stats.days} value={s.days} />
+            <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
+            <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
+            <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
+            <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
+          </div>
+        )}
       </Section>
 
       {planned.length > 0 && (
@@ -223,7 +223,7 @@ function Calendar({
             >
               <span className="sr-only">{formatLongDay(date)}: {spoken}</span>
               <span aria-hidden className={cx('text-sm', row && 'font-semibold')}>{Number(date.slice(8))}</span>
-              <span aria-hidden className="flex h-3.5 items-center text-[0.7rem] font-semibold max-[349px]:text-[0.6rem] max-[349px]:tracking-tighter">{text}</span>
+              <span aria-hidden className="flex h-3.5 items-center text-xs font-semibold max-[349px]:text-[0.6rem] max-[349px]:tracking-tighter">{text}</span>
             </button>
           )
         })}

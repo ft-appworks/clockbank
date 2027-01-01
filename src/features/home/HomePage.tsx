@@ -1,9 +1,10 @@
 import {
-  Bell, ChevronRight, CircleAlert, CircleCheck, LogIn, LogOut, PencilLine, ShieldCheck, Undo2,
+  Bell, ChevronRight, CircleAlert, CircleCheck, LogIn, LogOut, PencilLine, RefreshCw, ShieldCheck, Undo2,
 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { HeroPanel } from '../../components/Sky'
 import { useToast } from '../../components/Toast'
+import { useUpdate } from '../../components/UpdatePrompt'
 import { Balance, Button, ConfirmSheet, cx, Sheet } from '../../components/ui'
 import { isBackupDue } from '../../data/backup'
 import {
@@ -13,7 +14,7 @@ import { formatBalanceShort, formatCountdown, formatDuration } from '../../domai
 import { holidayName } from '../../domain/holidays'
 import { dayDefaults } from '../../domain/schedule'
 import {
-  addMinutes, dateKeyOf, formatLongDay, formatShortDay, formatWeekday, instantTime, minutesBetween, timeOf, toInstant,
+  addMinutes, dateKeyOf, formatLongDay, formatShortDay, instantTime, minutesBetween, timeOf, toInstant,
 } from '../../domain/time'
 import {
   absenceLabel, dayResult, dueMinutes, expectedExit, homeState, liveShift,
@@ -41,6 +42,7 @@ export function HomePage() {
   const { days, settings, total } = useData()
   const now = useNow()
   const toast = useToast()
+  const update = useUpdate()
   const [sheet, setSheet] = useState<OpenSheet>(null)
   const [editing, setEditing] = useState<EditorTarget | null>(null)
   const [saving, setSaving] = useState(false)
@@ -134,7 +136,9 @@ export function HomePage() {
               <time className="text-lg font-semibold tabular-nums" aria-label={t.home.now}>{timeOf(now)}</time>
             </header>
 
-            {pending[0] ? (
+            {update ? (
+              <Banner icon={<RefreshCw size={20} aria-hidden />} onClick={update}>{t.update.available}</Banner>
+            ) : pending[0] ? (
               <Banner icon={<CircleAlert size={20} aria-hidden />} onClick={() => setEditing({ day: pending[0]! })}>
                 {formatShortDay(pending[0].date)}: {missingText(pending[0])}
                 {pending.length > 1 && t.home.othersPending(pending.length - 1)}
@@ -163,7 +167,7 @@ export function HomePage() {
                 </Hero>
               )}
               {kind === 'before' && due === 0 && (
-                <Hero label={holiday ? t.home.holidayToday : formatWeekday(today)} value={holiday ?? t.home.free} word quiet>
+                <Hero label={holiday ? t.home.holidayToday : t.home.today} value={holiday ?? t.home.free} word quiet>
                   {closedOvernight
                     ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!))
                     : t.home.allOvertime}

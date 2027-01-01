@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { formatBalance, formatBalanceShort } from '../domain/balance'
 import { t } from '../i18n'
 
@@ -58,7 +58,11 @@ export function Section({ title, children }: { title: string; children: ReactNod
 }
 
 /** Pannello dal basso basato su <dialog>: fuoco, Esc e sfondo sono gestiti dal browser. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({
+  title, unsaved, onClose, children,
+}: { title: string; /** Ci sono modifiche da non perdere. */ unsaved?: boolean; onClose: () => void; children: ReactNode }) {
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => (unsaved ? setLeaving(true) : onClose())
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
@@ -77,16 +81,16 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return
         e.preventDefault()
-        onClose()
+        leave()
       }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onClick={(e) => e.target === e.currentTarget && leave()}
     >
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">{title}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave}
             aria-label={t.common.close}
             className="press -mr-1 grid size-12 shrink-0 place-items-center rounded-full bg-field text-muted"
           >
@@ -95,6 +99,17 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
+      {leaving && (
+        <ConfirmSheet
+          title={t.common.discardTitle}
+          body={t.common.discardBody}
+          confirm={t.common.discard}
+          dismiss={t.common.keepEditing}
+          danger
+          onConfirm={onClose}
+          onClose={() => setLeaving(false)}
+        />
+      )}
     </dialog>
   )
 }
@@ -139,7 +154,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cx(
             'min-h-11 flex-1 rounded-xl px-2 text-sm font-semibold transition-colors',
-            o.value === value ? 'bg-card text-ink shadow-sm' : 'text-muted',
+            o.value === value ? 'bg-selected text-ink shadow-sm' : 'text-muted',
           )}
         >
           {o.label}
