@@ -80,7 +80,7 @@ const backupV3 = z.object({
     schedule: z
       .array(z.object({ targetMinutes: minutes(LIMITS.target), breakMinutes: minutes(LIMITS.break) }))
       .length(7),
-    patronSaint: z.string().regex(/^\d{2}-\d{2}$/).nullable(),
+    patronSaint: z.string().refine((v) => isDateKey(`2028-${v}`)).nullable(),
     background: z.enum(['sky', 'plain']),
     language: z.enum(['it', 'en']).optional(),
   }),

@@ -33,7 +33,7 @@ jobs:
         with:
           path: dist
 
-  # Stesso motore di Safari. Segnala i problemi senza bloccare la pubblicazione.
+  # Stesso motore di Safari.
   webkit:
     runs-on: ubuntu-latest
     steps:
@@ -50,7 +50,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, webkit]
     runs-on: ubuntu-latest
     permissions:
       pages: write

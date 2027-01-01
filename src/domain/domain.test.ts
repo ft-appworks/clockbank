@@ -5,7 +5,7 @@ import {
 import { simulateEarlyExit } from './early-exit'
 import { rowsBetween, summarize, trend } from './stats'
 import {
-  addDays, addMonths, dateKeyOf, instantDate, instantTime, monthDays, monthRange, romeInstant,
+  addDays, addMonths, dateKeyOf, instantTime, monthDays, monthRange, romeInstant,
   toInstant, weekStart, weekdayIndex,
 } from './time'
 import { validateDraft, type DayDraft } from './validation'
@@ -187,13 +187,13 @@ describe('statistiche', () => {
   })
 
   it('andamento con punto di partenza del periodo', () => {
-    expect(trend(ledger, 60, null).map((p) => p.balance)).toEqual([90, 105, 75, 120])
-    expect(trend(ledger, 60, '2027-01-05')).toEqual([
+    expect(trend(ledger, null).map((p) => p.balance)).toEqual([90, 105, 75, 120])
+    expect(trend(ledger, '2027-01-05')).toEqual([
       { date: '2027-01-05', balance: 75, change: -30 },
       { date: '2027-01-11', balance: 120, change: 45 },
     ])
-    expect(trend(ledger, 60, '2027-01-08')[0]).toEqual({ date: '2027-01-08', balance: 75, change: null })
-    expect(trend([], 0, null)).toEqual([])
+    expect(trend(ledger, '2027-01-08')[0]).toEqual({ date: '2027-01-08', balance: 75, change: null })
+    expect(trend([], null)).toEqual([])
   })
 })
 
@@ -214,7 +214,9 @@ describe('calendario e fuso', () => {
     expect(romeInstant('2027-03-28', '02:30')).toBeNull()
     expect(romeInstant('2027-02-30', '08:00')).toBeNull()
     expect(romeInstant('2027-01-11', '24:00')).toBeNull()
-    expect(instantDate(romeInstant('2027-10-31', '02:30')!)).toBe('2027-10-31')
+    expect(romeInstant('2027-03-28', '03:00')).toBe('2027-03-28T01:00Z')
+    // Ora ripetuta: vale la seconda, già in ora solare.
+    expect(romeInstant('2027-10-31', '02:30')).toBe('2027-10-31T01:30Z')
   })
 })
 

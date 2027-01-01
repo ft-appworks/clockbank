@@ -45,8 +45,8 @@ export function StatsPage() {
   const monthRows = rowsBetween(ledger, from, to)
   const s = summarize(monthRows)
   const points = useMemo(
-    () => trend(ledger, settings.initialBalance, range === 'all' ? null : addDays(today, -Number(range))),
-    [ledger, settings.initialBalance, range, today],
+    () => trend(ledger, range === 'all' ? null : addDays(today, -Number(range))),
+    [ledger, range, today],
   )
 
   return (

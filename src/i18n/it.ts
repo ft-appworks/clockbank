@@ -310,6 +310,7 @@ export const it = {
     notPersisted:
       " Il sistema non ha garantito la conservazione permanente: installa l'app e fai backup regolari.",
     installation: 'Installazione',
+    version: 'Versione',
     install: "Installa l'app",
     undoTitle: 'Annullare il ripristino?',
     undoBody: (day: string, time: string) =>
@@ -411,6 +412,10 @@ export const it = {
   update: {
     available: 'È disponibile una nuova versione',
     apply: 'Aggiorna',
+    check: 'Controlla aggiornamenti',
+    checking: 'Controllo in corso…',
+    latest: "Hai già l'ultima versione",
+    failed: 'Controllo non riuscito. Serve internet',
   },
   csv: {
     header: [

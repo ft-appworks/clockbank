@@ -4,7 +4,6 @@ import { updateSettings } from '../../data/settings-repo'
 import { formatDuration } from '../../domain/balance'
 import type { DaySchedule, WeekSchedule } from '../../domain/schedule'
 import { weekdayNames } from '../../domain/time'
-import { LIMITS } from '../../domain/validation'
 import { t } from '../../i18n'
 
 const describe = ({ targetMinutes, breakMinutes }: DaySchedule) =>
@@ -37,12 +36,7 @@ export function ScheduleSheet({ schedule, onClose }: { schedule: WeekSchedule; o
         className="grid gap-4"
         onSubmit={async (e) => {
           e.preventDefault()
-          await updateSettings({
-            schedule: draft.map((d) => ({
-              targetMinutes: Math.min(d.targetMinutes, LIMITS.target),
-              breakMinutes: Math.min(d.breakMinutes, LIMITS.break),
-            })),
-          })
+          await updateSettings({ schedule: draft })
           onClose()
         }}
       >

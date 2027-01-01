@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Button, Card, DurationInput, Segmented } from '../../components/ui'
 import { updateSettings } from '../../data/settings-repo'
 import { defaultSchedule } from '../../domain/schedule'
-import { LIMITS } from '../../domain/validation'
 import { isIos, isStandalone, useInstall } from '../../hooks/useInstall'
 import { useData } from '../../hooks/useData'
 import { LANGUAGES, t, type Language } from '../../i18n'
@@ -35,9 +34,8 @@ export function Onboarding() {
         className="grid gap-6"
         onSubmit={(e) => {
           e.preventDefault()
-          void navigator.storage?.persist?.()
           void updateSettings({
-            schedule: defaultSchedule(Math.min(target, LIMITS.target), Math.min(pause, LIMITS.break)),
+            schedule: defaultSchedule(target, pause),
             initialBalance: initial || 0,
             onboarded: true,
           })

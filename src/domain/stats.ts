@@ -45,7 +45,7 @@ export interface TrendPoint {
 }
 
 /** Andamento della banca ore; `from` null = tutto lo storico. */
-export function trend(ledger: LedgerRow[], initialBalance: number, from: DateKey | null): TrendPoint[] {
+export function trend(ledger: LedgerRow[], from: DateKey | null): TrendPoint[] {
   const complete = ledger.filter((r) => r.result)
   const first = complete[0]
   if (!first) return []
@@ -54,8 +54,8 @@ export function trend(ledger: LedgerRow[], initialBalance: number, from: DateKey
     date: r.day.date, balance: r.running, change: r.result!.balance,
   }))
   if (from && first.day.date < from) {
-    const before = complete.filter((r) => r.day.date < from).at(-1)
-    points.unshift({ date: from, balance: before?.running ?? initialBalance, change: null })
+    const before = complete.filter((r) => r.day.date < from).at(-1)!
+    points.unshift({ date: from, balance: before.running, change: null })
     // Se nel primo giorno c'è già una giornata, il punto di partenza sarebbe un doppione.
     if (points[1]?.date === from) points.shift()
   }

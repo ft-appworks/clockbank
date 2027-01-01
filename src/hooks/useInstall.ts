@@ -27,8 +27,6 @@ export const isIos = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 
-export const isAndroid = () => /Android/.test(navigator.userAgent)
-
 export function useInstall() {
   const canPrompt = useSyncExternalStore(
     (l) => {

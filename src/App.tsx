@@ -32,6 +32,12 @@ export function App() {
     if (language) document.documentElement.lang = language
   }, [language])
 
+  const onboarded = data?.settings.onboarded
+  useEffect(() => {
+    // A ogni avvio, così vale anche per chi è partito da un backup.
+    if (onboarded) void navigator.storage?.persist?.()
+  }, [onboarded])
+
   if (!data) return null
   // Prima di disegnare: le schermate leggono i testi mentre si creano. La chiave le ricrea al cambio.
   setLanguage(data.settings.language)

@@ -165,6 +165,15 @@ test('pausa diversa per la giornata in corso', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: '0', exact: true }).click()
   await button(page, 'Salva').click()
   await expect(page.getByTestId('hero-time')).toHaveText('16:15')
+
+  // Oltre il massimo di 4 ore il campo si ferma: si salva ciò che si vede.
+  await button(page, /Pausa.*0 min/).click()
+  await button(page, 'Altro').click()
+  await page.getByLabel('Pausa pranzo, ore').fill('4')
+  await page.getByLabel('Pausa pranzo, minuti').fill('30')
+  await expect(page.getByRole('dialog')).toContainText('240 minuti: uscita prevista alle 20:15')
+  await button(page, 'Salva').click()
+  await expect(page.getByTestId('hero-time')).toHaveText('20:15')
 })
 
 test('modificare un giorno passato ricalcola i progressivi successivi', async ({ page }) => {
@@ -510,6 +519,24 @@ test('backup, cancellazione e ripristino', async ({ page }) => {
   await expect(total(page)).toHaveText('+4h 15min')
 })
 
+test('backup dal menu di condivisione: se lo chiudi non risulta fatto', async ({ page }) => {
+  await openApp(page, rome(DAY, '20:00'), { settings: { lastBackupAt: null }, route: 'impostazioni' })
+  const share = (cancelled: boolean) => page.evaluate((cancelled) => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async () => { if (cancelled) throw new DOMException('', 'AbortError') },
+    })
+  }, cancelled)
+  await share(true)
+  await button(page, /Crea backup/).click()
+  await expect(button(page, /Nessun backup finora/)).toBeVisible()
+  await share(false)
+  await button(page, /Crea backup/).click()
+  await expect(page.getByText('Backup creato')).toBeVisible()
+  await expect(button(page, /Ultimo: giovedì 14 gennaio 2027/)).toBeVisible()
+})
+
 test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page }, info) => {
   const at = new Date(rome(DAY, '08:00')).toISOString()
   const backup = {
@@ -522,6 +549,9 @@ test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page 
   }
   await page.clock.install({ time: rome(DAY, '09:00') })
   await page.goto('/')
+  const persisted = page.evaluate(() => new Promise<void>((done) => {
+    navigator.storage.persist = async () => { done(); return true }
+  }))
   if (info.project.name === 'iphone') await button(page, 'Continua comunque nel browser').click()
   await page.getByLabel('Scegli il file di backup').setInputFiles({
     name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
@@ -529,6 +559,7 @@ test('telefono nuovo: il backup riporta anche il saldo iniziale', async ({ page 
   await expect(button(page, 'Unisci')).toHaveCount(0)
   await button(page, 'Ripristina').click()
   await expect(total(page)).toHaveText('+1h 30min')
+  await persisted // Anche senza passare da "Inizia" si chiede al telefono di conservare i dati.
 })
 
 test("avviso all'orario di uscita e promemoria in calendario", async ({ page }) => {
@@ -677,6 +708,35 @@ test.describe('senza rete', () => {
     await button(page, 'Timbra entrata').click()
     await expect(button(page, 'Timbra uscita')).toBeVisible()
     await page.reload()
+    await expect(button(page, 'Timbra uscita')).toBeVisible()
+  })
+
+  /** Lo stesso service worker con un altro indirizzo: per il browser è una versione nuova. */
+  const publish = (page: Page) => page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+    await navigator.serviceWorker.register('./sw.js?nuova', { scope: './' })
+  })
+  const notice = (page: Page) => page.getByText('È disponibile una nuova versione')
+
+  test('aggiornamento: il controllo a mano, l’avviso che resta e l’installazione', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Playwright non gestisce i service worker offline in WebKit')
+    await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+    await button(page, /Controlla aggiornamenti/).click()
+    await expect(page.getByText("Hai già l'ultima versione")).toBeVisible()
+
+    await publish(page)
+    await page.clock.runFor(1000)
+    await goTo(page, 'Home')
+    await button(page, 'Timbra entrata').click()
+    await expect(page.getByText(/Ingresso registrato/)).toBeVisible()
+    await page.clock.runFor(11_000)
+    await expect(notice(page)).toBeVisible()
+    await goTo(page, 'Storico')
+    await expect(notice(page)).toBeHidden()
+    await button(page, 'Aggiungi giornata').click({ trial: true })
+    await goTo(page, 'Home')
+    await Promise.all([page.waitForEvent('load'), button(page, 'Aggiorna').click()])
     await expect(button(page, 'Timbra uscita')).toBeVisible()
   })
 })

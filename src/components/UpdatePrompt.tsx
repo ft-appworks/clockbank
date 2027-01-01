@@ -17,8 +17,16 @@ export function UpdatePrompt() {
     if (!needRefresh) return
     toast({
       message: t.update.available,
-      durationMs: 0,
-      action: { label: t.update.apply, run: () => void updateServiceWorker(true) },
+      pinned: true,
+      action: {
+        label: t.update.apply,
+        run: async () => {
+          const registration = await navigator.serviceWorker.getRegistration()
+          // Alla prima apertura la versione nuova non resta in attesa: è già attiva e basta ricaricare.
+          if (registration?.waiting) await updateServiceWorker(true)
+          else location.reload()
+        },
+      },
     })
   }, [needRefresh, toast, updateServiceWorker])
   return null

@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarPlus, Download } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '../../components/Toast'
-import { Balance, Button, Chip, DurationInput, DurationPicker, Field, Sheet } from '../../components/ui'
+import { Balance, Button, DurationPicker, Field, Sheet } from '../../components/ui'
 import { exitIcs, googleCalendarUrl } from '../../data/calendar'
 import { patchDay } from '../../data/days-repo'
 import { deliverFile } from '../../data/files'
@@ -55,27 +55,16 @@ export function EarlyExitSheet({
         </div>
       )}
       <p className="mb-1.5 text-sm font-medium text-muted">{t.early.minutesToUse}</p>
-      <div role="group" aria-label={t.early.minutesToUse} className="flex gap-2">
-        {EARLY_PRESETS.map((p) => (
-          <Chip
-            key={p}
-            className="flex-1"
-            active={!custom && minutes === p}
-            onClick={() => {
-              setCustom(false)
-              setMinutes(p)
-            }}
-          >
-            {p}
-          </Chip>
-        ))}
-        <Chip className="flex-[1.3]" active={custom} onClick={() => setCustom(true)}>{t.common.other}</Chip>
-      </div>
-      {custom && (
-        <div className="mt-2">
-          <DurationInput label={t.early.minutesToUse} value={minutes} onChange={setMinutes} maxHours={8} />
-        </div>
-      )}
+      <DurationPicker
+        label={t.early.minutesToUse}
+        presets={EARLY_PRESETS}
+        format={String}
+        value={minutes}
+        custom={custom}
+        onCustom={setCustom}
+        onChange={setMinutes}
+        maxHours={8}
+      />
 
       {sim && (
         <div aria-live="polite">
@@ -155,7 +144,7 @@ export function BreakSheet({ day, onClose }: { day: WorkDay; onClose: () => void
       <Button
         className="mt-5 w-full"
         onClick={async () => {
-          await patchDay(day.date, { breakMinutes: Math.min(value, 240) })
+          await patchDay(day.date, { breakMinutes: value })
           toast({ message: t.breakSheet.updated })
           onClose()
         }}

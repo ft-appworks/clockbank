@@ -299,6 +299,7 @@ export const en: Dictionary = {
     notPersisted:
       ' The system has not guaranteed permanent storage: install the app and back up regularly.',
     installation: 'Installation',
+    version: 'Version',
     install: 'Install the app',
     undoTitle: 'Undo the restore?',
     undoBody: (day, time) =>
@@ -394,7 +395,14 @@ export const en: Dictionary = {
     crashBody: 'Your saved times are safe on the phone.',
     reload: 'Reload',
   },
-  update: { available: 'A new version is available', apply: 'Update' },
+  update: {
+    available: 'A new version is available',
+    apply: 'Update',
+    check: 'Check for updates',
+    checking: 'Checking…',
+    latest: 'You have the latest version',
+    failed: 'Could not check. You need to be online',
+  },
   csv: {
     header: [
       'Date', 'Day', 'In', 'Out', 'Break (min)', 'Hours due (min)', 'Absence', 'Absence (min)',

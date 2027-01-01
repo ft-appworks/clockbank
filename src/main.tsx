@@ -12,13 +12,18 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   static getDerivedStateFromError() {
     return { failed: true }
   }
+  /** Dalla Home: ricaricare la schermata che si è bloccata la bloccherebbe di nuovo. */
+  restart = () => {
+    location.hash = ''
+    location.reload()
+  }
   override render() {
     if (!this.state.failed) return this.props.children
     return (
       <main className="mx-auto grid min-h-dvh max-w-sm place-content-center gap-4 px-6 text-center">
         <h1 className="text-2xl font-bold">{t.errors.crashTitle}</h1>
         <p className="text-muted">{t.errors.crashBody}</p>
-        <button type="button" className="min-h-12 rounded-2xl bg-primary font-semibold text-primary-ink" onClick={() => location.reload()}>
+        <button type="button" className="min-h-12 rounded-2xl bg-primary font-semibold text-primary-ink" onClick={this.restart}>
           {t.errors.reload}
         </button>
       </main>
@@ -28,11 +33,12 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>
-      <ToastProvider>
+    <ToastProvider>
+      <ErrorBoundary>
         <App />
-        <UpdatePrompt />
-      </ToastProvider>
-    </ErrorBoundary>
+      </ErrorBoundary>
+      {/* Fuori da ErrorBoundary: se l'app si blocca, la versione corretta si può installare. */}
+      <UpdatePrompt />
+    </ToastProvider>
   </StrictMode>,
 )

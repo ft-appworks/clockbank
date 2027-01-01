@@ -1,12 +1,12 @@
 import {
   BellRing, CalendarDays, ChevronRight, FileSpreadsheet, HardDriveDownload, HardDriveUpload,
-  PartyPopper, PiggyBank, Share, SmartphoneNfc, Undo2, type LucideIcon,
+  PartyPopper, PiggyBank, RefreshCw, Share, SmartphoneNfc, Undo2, type LucideIcon,
 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ReactNode } from 'react'
 import { PageHeader } from '../../components/Sky'
 import { useToast } from '../../components/Toast'
-import { Balance, Button, Card, Chip, ConfirmSheet, cx, DurationInput, Section, Segmented, Sheet } from '../../components/ui'
+import { Balance, Button, Card, Chip, ConfirmSheet, DurationInput, Section, Segmented, Sheet } from '../../components/ui'
 import { backupFileName, createBackup, undoRestore } from '../../data/backup'
 import { toCsv } from '../../data/csv'
 import { db, type Background, type Theme } from '../../data/db'
@@ -32,6 +32,7 @@ export function SettingsPage() {
   )
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const restore = useRestorePicker()
+  const [checking, setChecking] = useState(false)
   const snapshot = useLiveQuery(() => db.snapshots.get('before-restore'))
 
   useEffect(() => {
@@ -44,6 +45,22 @@ export function SettingsPage() {
       await updateSettings({ lastBackupAt: new Date().toISOString() })
       toast({ message: t.settings.backupCreated })
     }
+  }
+
+  /** Se c'è una versione nuova, l'avviso con "Aggiorna" lo mostra UpdatePrompt. */
+  const checkUpdate = async () => {
+    setChecking(true)
+    try {
+      const registration = (await navigator.serviceWorker.getRegistration())!
+      await registration.update()
+      const incoming = registration.installing
+      if (incoming) await new Promise((done) => incoming.addEventListener('statechange', done, { once: true }))
+      if (incoming?.state === 'redundant') toast({ message: t.update.failed })
+      if (!incoming && !registration.waiting) toast({ message: t.update.latest })
+    } catch {
+      toast({ message: t.update.failed })
+    }
+    setChecking(false)
   }
 
   const exportCsv = async () => {
@@ -164,7 +181,11 @@ export function SettingsPage() {
         </Section>
       )}
 
-      <p className="mt-8 text-center text-sm text-muted">ClockBank {__APP_VERSION__}</p>
+      <Section title={t.settings.version}>
+        <Card className="overflow-hidden">
+          <Row icon={RefreshCw} label={t.update.check} detail={checking ? t.update.checking : `ClockBank ${__APP_VERSION__}`} onClick={() => void checkUpdate()} />
+        </Card>
+      </Section>
 
       {editing === 'schedule' && <ScheduleSheet schedule={settings.schedule} onClose={() => setEditing(null)} />}
       {editing === 'patron' && <PatronSheet value={settings.patronSaint} onClose={() => setEditing(null)} />}
@@ -253,9 +274,9 @@ function InitialBalanceSheet({ value, onClose }: { value: number; onClose: () =>
   )
 }
 
-export function IosInstallSteps({ className }: { className?: string }) {
+export function IosInstallSteps() {
   return (
-    <ol className={cx('grid gap-3', className)}>
+    <ol className="grid gap-3">
       {t.settings.iosSteps.map(([before, strong, after], i) => (
         <li key={i} className="flex items-center gap-3">
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary">{i + 1}</span>

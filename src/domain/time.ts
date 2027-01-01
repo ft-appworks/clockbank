@@ -1,4 +1,3 @@
-import { TZDate } from '@date-fns/tz'
 import { language, locale } from '../i18n'
 
 /** Tutti gli orari mostrati e inseriti sono ora di Roma, qualunque sia il fuso del telefono. */
@@ -70,10 +69,11 @@ export function instantTime(instant: Instant): string {
  */
 export function romeInstant(date: DateKey, time: string): Instant | null {
   if (!isDateKey(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
-  const [h, min] = time.split(':').map(Number) as [number, number]
-  const instant = toInstant(new TZDate(y, m - 1, d, h, min, TIME_ZONE).getTime())
-  return instantDate(instant) === date && instantTime(instant) === time ? instant : null
+  const asUtc = Date.parse(`${date}T${time}Z`)
+  // Roma è un'ora avanti rispetto a UTC, due con l'ora legale.
+  return [1, 2]
+    .map((hours) => toInstant(asUtc - hours * 60 * MS_PER_MINUTE))
+    .find((i) => instantDate(i) === date && instantTime(i) === time) ?? null
 }
 
 // --- Calendario: aritmetica su giorni puri, senza fusi orari ---

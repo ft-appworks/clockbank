@@ -28,6 +28,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(340)
   const [active, setActive] = useState<number | null>(null)
+  const [tableOpen, setTableOpen] = useState(false)
 
   useEffect(() => {
     const element = box.current
@@ -119,7 +120,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
           </span>
         </div>
       )}
-      <details className="mt-2">
+      <details className="mt-2" onToggle={(e) => setTableOpen(e.currentTarget.open)}>
         <summary className="flex min-h-11 items-center text-sm font-semibold text-primary">{t.stats.asTable}</summary>
         <div className="max-h-64 overflow-y-auto">
           <table className="w-full text-sm tabular-nums">
@@ -131,7 +132,8 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
               </tr>
             </thead>
             <tbody>
-              {[...points].reverse().map((p) => (
+              {/* Da chiusa non si disegna: con anni di dati rallenterebbe il dito sul grafico. */}
+              {tableOpen && [...points].reverse().map((p) => (
                 <tr key={p.date} className="border-t border-line">
                   <td className="py-1.5">{formatShortDay(p.date)}</td>
                   <td className="text-right">{p.change === null ? t.stats.start : <Balance minutes={p.change} short />}</td>

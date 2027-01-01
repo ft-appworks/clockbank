@@ -183,11 +183,12 @@ export function DurationInput({
   const hours = Math.floor(value / 60)
   const minutes = value % 60
   const read = (text: string, max: number) => Math.min(max, Number(text.replace(/\D/g, '')) || 0)
+  const change = (h: number, m: number) => onChange(Math.min(maxHours * 60, h * 60 + m))
   return (
     <div role="group" aria-label={label} className="grid grid-cols-2 gap-2">
       {([
-        ['h', t.common.hoursField, hours, (v: string) => onChange(read(v, maxHours) * 60 + minutes)],
-        ['min', t.common.minutesField, minutes, (v: string) => onChange(hours * 60 + read(v, 59))],
+        ['h', t.common.hoursField, hours, (v: string) => change(read(v, maxHours), minutes)],
+        ['min', t.common.minutesField, minutes, (v: string) => change(hours, read(v, 59))],
       ] as const).map(([unit, name, current, set]) => (
         <div key={unit} className="relative">
           <input
