@@ -117,6 +117,26 @@ test('avviso: non tinge la fascia in alto dell’iPhone', async ({ page }) => {
   expect(await fixedOnTop()).toBe(0)
 })
 
+test('Ticket: la pagina inizia con lo stesso colore della fascia in alto dell’iPhone', async ({ page }) => {
+  for (const [time, theme] of [['07:50', 'light'], ['12:30', 'light'], ['21:30', 'light'], ['12:30', 'dark']] as const) {
+    await openApp(page, rome(DAY, time), { settings: { background: 'plain', theme } })
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'ticket')
+    const width = page.viewportSize()!.width
+    const row = (await page.screenshot({ clip: { x: 0, y: 0, width, height: 1 }, animations: 'disabled' })).toString('base64')
+    const difference = await page.evaluate(async (png) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const context = Object.assign(document.createElement('canvas'), { width: image.width, height: 1 }).getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const band = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number)
+      // Senza l'ultima colonna: su uno schermo largo 1081,5 punti è mescolata con il bianco fuori dalla pagina.
+      return Math.max(...context.getImageData(0, 0, image.width - 1, 1).data.map((v, i) => (i % 4 === 3 ? 0 : Math.abs(v - band[i % 4]!))))
+    }, row)
+    expect(difference, `${time}, ${theme}`).toBeLessThanOrEqual(3)
+  }
+})
+
 test("uscita subito dopo l'ingresso: chiede conferma", async ({ page }) => {
   await openApp(page, rome(DAY, '08:25'), { days: [{ date: DAY, in: '08:15' }] })
   await button(page, 'Timbra uscita').click()

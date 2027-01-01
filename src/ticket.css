@@ -208,6 +208,15 @@
   background: var(--grain);
   opacity: var(--grain-strength);
 }
+:root[data-look='ticket'] .sky::before {
+  /* La fascia in alto dell'iPhone è a tinta unita: luce e grana nascono da quel colore, o si vedrebbe il taglio. */
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 4.5rem;
+  background: linear-gradient(var(--sky-top) 0.5rem, transparent);
+}
 .window {
   position: absolute;
   top: -6%;
