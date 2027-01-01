@@ -44,6 +44,7 @@ export function HeroPanel({
     '--hero-pos': tone.ink,
     '--hero-track': `color-mix(in srgb, ${tone.ink} 20%, transparent)`,
     '--hero-fill': tone.ink,
+    '--focus': tone.ink,
     background: `linear-gradient(${tone.top}, ${tone.middle} 55%, ${tone.bottom})`,
   } as CSSProperties
   return (
@@ -68,20 +69,22 @@ function daylight(now: number): number {
 
 /** Il sole (o la luna) su un arco dall'ingresso all'uscita. Sparisce se non c'è spazio. */
 function SunArc({ phase, position, dark }: { phase: SkyPhase; position: number; dark: boolean }) {
-  const place = { left: `${position * 100}%`, bottom: `${4 * position * (1 - position) * 100}%` }
+  const place = { transform: `translate(${position * 100}%, ${-4 * position * (1 - position) * 100}%)` }
   return (
     <div className="sun-band" aria-hidden>
       <div className="sun-arc">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d="M0 100Q50 -100 100 100" fill="none" stroke="var(--hero-ink)" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="2 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
-        {phase === 'night' ? (
-          <svg className="celestial" style={place} viewBox="0 0 32 32">
-            <path d="M21.5 26.5A12 12 0 1 1 18 4.2a9.5 9.5 0 0 0 3.5 22.3Z" fill="#f3efd2" />
-          </svg>
-        ) : (
-          <span className={cx('celestial sun', dark && 'sun-dim')} style={place} />
-        )}
+        <div className="celestial-path" style={place}>
+          {phase === 'night' ? (
+            <svg className="celestial" viewBox="0 0 32 32">
+              <path d="M21.5 26.5A12 12 0 1 1 18 4.2a9.5 9.5 0 0 0 3.5 22.3Z" fill="#f3efd2" />
+            </svg>
+          ) : (
+            <span className={cx('celestial sun', dark && 'sun-dim')} />
+          )}
+        </div>
       </div>
     </div>
   )
@@ -121,7 +124,7 @@ export function PageHeader({ title, action }: { title: string; action?: ReactNod
   return (
     <header
       data-sky={phase}
-      style={{ color: ink, background: `linear-gradient(${top}, ${middle} 55%, ${bottom})` }}
+      style={{ '--focus': ink, color: ink, background: `linear-gradient(${top}, ${middle} 55%, ${bottom})` } as CSSProperties}
       className="relative flex min-h-20 items-center justify-between gap-2 overflow-hidden rounded-[2rem] py-4 pr-4 pl-5"
     >
       {phase === 'night' ? (

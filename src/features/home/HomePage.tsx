@@ -126,7 +126,8 @@ export function HomePage() {
               <div>
                 <p className="text-lg font-semibold">{formatLongDay(today)}</p>
                 <p className="mt-0.5 flex items-center gap-2 text-sm text-(--hero-soft)">
-                  <span className={cx('size-2 rounded-full', sky ? 'bg-current' : status.dot)} aria-hidden />
+                  {/* Sul cielo i colori di stato non si leggono: resta il solo testo. */}
+                  {!sky && <span className={cx('size-2 rounded-full', status.dot)} aria-hidden />}
                   <span data-testid="status">{status.text}</span>
                 </p>
               </div>
@@ -216,10 +217,12 @@ export function HomePage() {
                   aria-valuenow={Math.floor(live.progress * 100)}
                   className="relative mt-4 h-2.5 w-full rounded-full bg-(--hero-track) short:mt-2.5"
                 >
-                  <div
-                    className={cx('h-full rounded-full transition-[width] duration-700', !sky && live.progress === 1 ? 'bg-pos' : 'bg-(--hero-fill)')}
-                    style={{ width: `${live.progress * 100}%` }}
-                  />
+                  <div className="h-full overflow-hidden rounded-full">
+                    <div
+                      className={cx('h-full rounded-full transition-transform duration-700', !sky && live.progress === 1 ? 'bg-pos' : 'bg-(--hero-fill)')}
+                      style={{ transform: `translateX(${(live.progress - 1) * 100}%)` }}
+                    />
+                  </div>
                   {live.earlyMark !== null && (
                     <span
                       className="absolute -top-1 h-4.5 w-1 -translate-x-1/2 rounded-full bg-(--hero-ink) ring-2 ring-(--hero-track)"
@@ -307,7 +310,7 @@ export function HomePage() {
           <p className="text-sm text-muted">{t.common.timeBank}</p>
           <p data-testid="total"><Balance minutes={total} className="text-2xl font-bold" /></p>
         </div>
-        {(kind === 'before' || kind === 'running') && due > 0 && (
+        {(kind === 'before' || kind === 'running') && due > 0 && !live?.overtimeMinutes && (
           <Button tone="soft" onClick={() => setSheet('early')}>{t.home.leaveEarly}</Button>
         )}
       </div>

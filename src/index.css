@@ -22,6 +22,15 @@
   --out: #c42b32;
   --absence: #0a6a83;
   --absence-soft: #d8f0f6;
+  /* Anello del fuoco: sul cielo prende il colore del testo (vedi Sky.tsx). */
+  --focus: var(--primary);
+  --star: #fff;
+  --sun: #ffcf4a;
+  --sun-ring: rgb(255 216 107 / 0.35);
+  --sun-glow: rgb(255 206 84 / 0.55);
+  --sun-dim: #f2c14e;
+  --sun-dim-ring: rgb(242 193 78 / 0.18);
+  --sun-dim-glow: rgb(242 193 78 / 0.22);
 }
 
 :root[data-theme='dark'] {
@@ -46,6 +55,12 @@
   --out: #cb3239;
   --absence: #6fcbe2;
   --absence-soft: #123641;
+}
+
+/* Dichiarata anche su ::backdrop: gli iPhone meno recenti non gli passano le variabili. */
+:root,
+::backdrop {
+  --scrim: rgb(10 10 20 / 0.5);
 }
 
 @theme inline {
@@ -94,7 +109,7 @@
     cursor: default;
   }
   :focus-visible {
-    outline: 2.5px solid var(--primary);
+    outline: 2.5px solid var(--focus);
     outline-offset: 2px;
   }
   /* 16px evita lo zoom automatico dei campi su iPhone. */
@@ -154,7 +169,7 @@
   animation: sheet-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .sheet::backdrop {
-  background: rgb(10 10 20 / 0.5);
+  background: var(--scrim);
   animation: fade-in 200ms ease;
 }
 @media (min-width: 640px) {
@@ -208,16 +223,16 @@
   inset: 0;
   opacity: 0.8;
   background-image:
-    radial-gradient(1.2px 1.2px at 12% 22%, #fff, transparent),
-    radial-gradient(1px 1px at 28% 38%, #fff, transparent),
-    radial-gradient(1.4px 1.4px at 46% 20%, #fff, transparent),
-    radial-gradient(1px 1px at 63% 32%, #fff, transparent),
-    radial-gradient(1.2px 1.2px at 78% 24%, #fff, transparent),
-    radial-gradient(1px 1px at 92% 40%, #fff, transparent),
-    radial-gradient(1px 1px at 6% 58%, #fff, transparent),
-    radial-gradient(1.3px 1.3px at 95% 66%, #fff, transparent),
-    radial-gradient(1px 1px at 10% 82%, #fff, transparent),
-    radial-gradient(1.2px 1.2px at 88% 86%, #fff, transparent);
+    radial-gradient(1.2px 1.2px at 12% 22%, var(--star), transparent),
+    radial-gradient(1px 1px at 28% 38%, var(--star), transparent),
+    radial-gradient(1.4px 1.4px at 46% 20%, var(--star), transparent),
+    radial-gradient(1px 1px at 63% 32%, var(--star), transparent),
+    radial-gradient(1.2px 1.2px at 78% 24%, var(--star), transparent),
+    radial-gradient(1px 1px at 92% 40%, var(--star), transparent),
+    radial-gradient(1px 1px at 6% 58%, var(--star), transparent),
+    radial-gradient(1.3px 1.3px at 95% 66%, var(--star), transparent),
+    radial-gradient(1px 1px at 10% 82%, var(--star), transparent),
+    radial-gradient(1.2px 1.2px at 88% 86%, var(--star), transparent);
 }
 .cloud {
   animation: drift 90s ease-in-out infinite alternate;
@@ -251,23 +266,31 @@
   height: 100%;
   overflow: visible;
 }
+/* Grande quanto l'arco: spostarlo in percentuale porta il sole, fermo nel suo angolo, lungo la curva. */
+.celestial-path {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 900ms ease;
+}
 .celestial {
   position: absolute;
+  bottom: 0;
+  left: 0;
   width: 2rem;
   height: 2rem;
   transform: translate(-50%, 50%);
-  transition: left 900ms ease, bottom 900ms ease;
 }
 .sun {
   border-radius: 999px;
-  background: #ffcf4a;
+  background: var(--sun);
   box-shadow:
-    0 0 0 5px rgb(255 216 107 / 0.35),
-    0 0 26px 8px rgb(255 206 84 / 0.55);
+    0 0 0 5px var(--sun-ring),
+    0 0 26px 8px var(--sun-glow);
 }
 .sun-dim {
-  background: #f2c14e;
+  background: var(--sun-dim);
   box-shadow:
-    0 0 0 5px rgb(242 193 78 / 0.18),
-    0 0 26px 8px rgb(242 193 78 / 0.22);
+    0 0 0 5px var(--sun-dim-ring),
+    0 0 26px 8px var(--sun-dim-glow);
 }
