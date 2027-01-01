@@ -60,6 +60,7 @@ test('giornata completa con chiusura e riapertura durante il turno', async ({ pa
 
   await jumpTo(page, rome(DAY, '17:15', 30))
   await expect(page.getByTestId('overtime')).toHaveText('+15 min di straordinario')
+  await expect(button(page, 'Esci prima')).toHaveCount(0)
   await expect(total(page)).toHaveText('0h 00min')
   await button(page, 'Timbra uscita').click()
   await expect(button(page, 'Giornata completata')).toBeDisabled()
