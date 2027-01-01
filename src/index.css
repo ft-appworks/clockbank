@@ -78,9 +78,12 @@
   --line: rgb(255 255 255 / 0.12);
   --edge: rgb(255 255 255 / 0.1);
   --hero-tile: linear-gradient(160deg, #1b3768, #28568f 75%, #3a6ba6);
-  --pos-soft: rgb(79 208 138 / 0.18);
-  --neg-soft: rgb(255 133 131 / 0.18);
-  --absence-soft: rgb(111 203 226 / 0.2);
+  --pos: #62dd9b;
+  --pos-soft: rgb(79 208 138 / 0.16);
+  --neg: #ffa9a7;
+  --neg-soft: rgb(255 133 131 / 0.16);
+  --absence: #8ddbee;
+  --absence-soft: rgb(111 203 226 / 0.18);
 }
 
 /*

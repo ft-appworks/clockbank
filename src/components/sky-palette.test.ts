@@ -14,12 +14,19 @@ const contrast = (a: number[], b: number[]) => {
 const mix = (a: string, b: string, t: number) =>
   channels(a).map((c, i) => c * (1 - t) + channels(b)[i]! * t)
 
+/** Un colore, anche trasparente, steso sopra un altro. */
+const paint = (color: string, under: number[]) => {
+  if (color.startsWith('#')) return channels(color)
+  const [r, g, b, alpha] = color.match(/[\d.]+/g)!.map(Number) as [number, number, number, number]
+  return [r, g, b].map((c, i) => c * alpha + under[i]! * (1 - alpha))
+}
+
 /** Valore di un colore in index.css: con il cielo vale l'ultima definizione adatta al tema. */
 const css = readFileSync('src/index.css', 'utf8')
 const token = (theme: 'light' | 'dark', name: string) => {
   const blocks = [':root {', ...(theme === 'dark' ? [":root[data-theme='dark'] {"] : []), ':root[data-sky] {', ...(theme === 'dark' ? [":root[data-sky][data-theme='dark'] {"] : [])]
   // Un colore del tema scuro vince su quello del cielo, che è scritto per il tema chiaro.
-  const values = blocks.map((b) => css.slice(css.indexOf(b), css.indexOf('}', css.indexOf(b))).match(new RegExp(`${name}: (#\\w{6})`))?.[1])
+  const values = blocks.map((b) => css.slice(css.indexOf(b), css.indexOf('}', css.indexOf(b))).match(new RegExp(`${name}: (#\\w{6}|rgb[^;]+)`))?.[1])
   return values.findLast(Boolean)!
 }
 
@@ -39,10 +46,14 @@ describe('leggibilità del cielo', () => {
         expect(contrast(channels(ink), background)).toBeGreaterThanOrEqual(4.5)
         expect(contrast(channels(soft), background)).toBeGreaterThanOrEqual(4.5)
         // Dentro i riquadri: testi e colori di stato sopra il vetro.
-        const [r, g, b, alpha] = glass.match(/[\d.]+/g)!.map(Number) as [number, number, number, number]
-        const surface = background.map((c, i) => c * (1 - alpha) + [r, g, b][i]! * alpha)
+        const surface = paint(glass, background)
         for (const name of ['--c-ink', '--c-muted', '--c-primary', '--pos', '--neg', '--warn', '--absence']) {
           expect(contrast(channels(token(theme, name)), surface), `${name} su ${surface.map(Math.round)}`).toBeGreaterThanOrEqual(4.5)
+        }
+        // Le caselle del calendario: testo colorato sulla propria tinta.
+        for (const name of ['--pos', '--neg', '--warn', '--absence']) {
+          const cell = paint(token(theme, `${name}-soft`), surface)
+          expect(contrast(channels(token(theme, name)), cell), `${name} su ${cell.map(Math.round)}`).toBeGreaterThanOrEqual(4.5)
         }
       }
     }
