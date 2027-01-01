@@ -51,8 +51,8 @@ describe('leggibilità del cielo', () => {
           expect(contrast(channels(token(theme, name)), surface), `${name} su ${surface.map(Math.round)}`).toBeGreaterThanOrEqual(4.5)
         }
         // Le caselle del calendario: testo colorato sulla propria tinta.
-        for (const name of ['--pos', '--neg', '--warn', '--absence']) {
-          const cell = paint(token(theme, `${name}-soft`), surface)
+        for (const [name, tint] of [['--pos', '--pos-soft'], ['--neg', '--neg-soft'], ['--warn', '--warn-soft'], ['--absence', '--absence-soft'], ['--c-muted', '--field']] as const) {
+          const cell = paint(token(theme, tint), surface)
           expect(contrast(channels(token(theme, name)), cell), `${name} su ${cell.map(Math.round)}`).toBeGreaterThanOrEqual(4.5)
         }
       }
