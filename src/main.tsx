@@ -5,6 +5,7 @@ import { ToastProvider } from './components/Toast'
 import { UpdateProvider, useUpdate } from './components/UpdatePrompt'
 import { t } from './i18n'
 import './index.css'
+import './ticket.css'
 
 /** Se c'è una versione nuova il pulsante la installa: potrebbe contenere la correzione. */
 function CrashScreen() {

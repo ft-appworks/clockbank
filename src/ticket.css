@@ -1,0 +1,310 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dose (deal 1/3, seed personal-iphone-app-clock-14a2·8d7d9645·2027-01-01·r0) · redesign: full
+ * nav: bottom tabs, kept · signature: the time card, its hours stamped · states: empty, full · dose: white · modes: light+dark
+ * axes: light/grotesk-sans/chromatic-green · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: R, the punch key is the one control allowed to be large */
+/* Hallmark · waive 39b · the punch key is 60 to 72px, every other tall button is a list row · Timbra entrata and Timbra uscita are the app's one job, pressed with a thumb */
+/* Hallmark · waive 72 · the balance sits on the card's own 20px edge, aligned with its label · Saldo complessivo and its figure share one left edge, the chart labels are inside the svg */
+/* L'aspetto Ticket: carica dopo index.css e ne cambia colori, superfici e tasti. */
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  src: url('./fonts/schibsted-grotesk.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: block;
+}
+/* Solo per gli orari: sembrano battuti dall'orologio marcatempo. */
+@font-face {
+  font-family: 'DM Mono';
+  src: url('./fonts/dm-mono-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: block;
+}
+
+:root[data-look='ticket'] {
+  --bg: #f7f4eb;
+  --c-card: #fffefb;
+  --field: #efece1;
+  --c-ink: #0c1c16;
+  --c-muted: #54655d;
+  --line: #dddccb;
+  --axis: #b9c1b1;
+  /* Bordo dei campi da compilare: 3 a 1 su ogni fondo. */
+  --field-line: #747f73;
+  --c-primary: #007948;
+  --c-primary-ink: #fbfffc;
+  --primary-deep: #005533;
+  --primary-soft: #cdeedd;
+  --selected: #fffefb;
+  --pos: #00683e;
+  --pos-soft: #cfeedd;
+  --neg: #963828;
+  --neg-soft: #f6e4dc;
+  /* Ciò che manca non è un allarme: resta grigio. */
+  --warn: #3f4d46;
+  --warn-soft: #e9e8dc;
+  --in: #007948;
+  --in-deep: #005533;
+  --in-ink: #fbfffc;
+  --out: #1d2f28;
+  --out-deep: #06110d;
+  --out-ink: #fbfffc;
+  --absence: #1b566e;
+  --absence-soft: #d5e9ee;
+  --hero-tile: #0f211a;
+  --tile-ink: #f4f8f5;
+  --tile-muted: #a9c4b7;
+  --tile-line: #a9e8c6;
+  --tray: #e7ebde;
+  --nav-ink: #46574f;
+  --glint: #ffffff;
+  --stamp: #007948;
+  --hour: #7ccba3;
+  --shade: rgb(30 48 38 / 0.1);
+  --shade-deep: rgb(30 60 45 / 0.16);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .6' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .26 0 0 0 0 .16 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-strength: 0.17;
+  /* Sette plastiche, una per giorno: dicono solo che giorno è. */
+  --day-1: #eec1bf;
+  --day-2: #f2cfaf;
+  --day-3: #eee4b4;
+  --day-4: #a8e2c2;
+  --day-5: #b1dde6;
+  --day-6: #bfcae9;
+  --day-7: #dac1de;
+  --tab-space: calc(4.5rem + env(safe-area-inset-bottom));
+  --edge: transparent;
+  /* La linguetta aperta ha il colore della carta che tocca. */
+  --tab: var(--sky-bottom);
+  --face: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Un raggio per livello: comandi, etichette, pannelli. */
+  --r-xl: 0.5rem;
+  --r-2xl: 0.625rem;
+  --r-3xl: 0.875rem;
+  --r-sheet: 1.25rem;
+}
+
+:root[data-look='ticket'][data-theme='dark'] {
+  --bg: #121c18;
+  --c-card: #1b2621;
+  --field: #26332d;
+  --c-ink: #e7efea;
+  --c-muted: #a3b1aa;
+  --line: #2f3b35;
+  --axis: #4a5851;
+  --field-line: #73837b;
+  --c-primary: #76d5a4;
+  --c-primary-ink: #07130e;
+  --primary-deep: #3f9a6d;
+  --primary-soft: #204436;
+  --selected: #3a4a43;
+  --pos: #7fdcab;
+  --pos-soft: #1f4233;
+  --neg: #f2a897;
+  --neg-soft: #45281f;
+  --warn: #c3cec8;
+  --warn-soft: #2a3630;
+  --in: #76d5a4;
+  --in-deep: #3f9a6d;
+  --in-ink: #07130e;
+  --out: #e3ebe6;
+  --out-deep: #8f9c95;
+  --out-ink: #0c1c16;
+  --absence: #a6d8ea;
+  --absence-soft: #1f3e49;
+  --hero-tile: #0a120f;
+  --tile-muted: #a3bdb0;
+  --tray: #1a2520;
+  --nav-ink: #a9b7b0;
+  --glint: rgb(255 255 255 / 0.07);
+  --stamp: #76d5a4;
+  --hour: #3c8a63;
+  --shade: rgb(0 0 0 / 0);
+  --shade-deep: rgb(0 0 0 / 0);
+  --grain-strength: 0.1;
+  --day-1: #7d5655;
+  --day-2: #80603f;
+  --day-3: #76703f;
+  --day-4: #3c7859;
+  --day-5: #42707a;
+  --day-6: #536090;
+  --day-7: #6f5674;
+}
+
+:root[data-look='ticket'] body {
+  --primary: var(--c-primary);
+  --primary-ink: var(--c-primary-ink);
+  --focus: var(--c-primary);
+  --seg: var(--field);
+}
+
+/* Righe e testi che si toccano. */
+:root[data-look='ticket'] .press {
+  transition: opacity 120ms ease;
+}
+:root[data-look='ticket'] .press:active:not(:disabled) {
+  transform: none;
+  opacity: 0.6;
+}
+
+/* Tasto di plastica: ha uno spessore e, premuto, affonda. */
+:root[data-look='ticket'] .key {
+  --rim: var(--axis);
+  --rise: 3px;
+  box-shadow:
+    inset 0 1px 0 var(--glint),
+    0 0 0 1px var(--rim),
+    0 var(--rise) 0 var(--rim);
+  transition: transform 90ms ease-out;
+}
+:root[data-look='ticket'] .key:active:not(:disabled) {
+  --rise: 1px;
+  transform: translateY(2px);
+  opacity: 1;
+}
+:root[data-look='ticket'] .key:disabled {
+  opacity: 0.55;
+}
+:root[data-look='ticket'] .key.bg-primary {
+  --rim: var(--primary-deep);
+}
+:root[data-look='ticket'] .key.bg-in {
+  --rim: var(--in-deep);
+}
+:root[data-look='ticket'] .key.bg-out {
+  --rim: var(--out-deep);
+}
+
+/* Etichetta di carta appoggiata sulla pagina. */
+:root[data-look='ticket'] .label {
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px var(--shade),
+    0 16px 28px -18px var(--shade-deep);
+}
+:root[data-look='ticket'] .field {
+  border-color: var(--field-line);
+  background-color: var(--card);
+}
+
+/* Barra di navigazione: la sezione aperta è una linguetta attaccata alla pagina. */
+:root[data-look='ticket'] .tab-bar {
+  padding: 0 0 env(safe-area-inset-bottom);
+  border-top: 1px solid var(--axis);
+  background: var(--tray);
+}
+:root[data-look='ticket'] .tab-bar > ul {
+  padding-inline: 0.5rem;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* La carta, con la grana e la luce della finestra che si sposta durante il giorno. */
+:root[data-look='ticket'] .sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--grain);
+  opacity: var(--grain-strength);
+}
+.window {
+  position: absolute;
+  top: -6%;
+  left: 18%;
+  display: grid;
+  grid-template: repeat(2, 11rem) / repeat(2, 8.5rem);
+  gap: 1.5rem;
+  transform: skewX(-20deg) rotate(6deg);
+  filter: blur(13px);
+}
+.window > i {
+  background: var(--sky-light);
+}
+[data-sky='dawn'] .window {
+  transform: translate(-34%, 46%) skewX(-38deg) rotate(4deg) scaleX(1.25);
+}
+[data-sky='sunset'] .window {
+  transform: translate(6%, 42%) skewX(36deg) rotate(-4deg) scaleX(1.3);
+}
+[data-sky='night'] .window {
+  transform: translate(10%, -14%) skewX(-12deg) rotate(3deg) scale(0.85);
+}
+
+/* Il cartellino: due pezzi di carta uniti da una linea di strappo, con le tacche ai lati. */
+.timecard {
+  filter: drop-shadow(0 0 0.5px var(--axis)) drop-shadow(0 1px 1px var(--shade)) drop-shadow(0 12px 14px var(--shade-deep));
+}
+.timecard-main {
+  border-radius: 0.875rem 0.875rem 0 0;
+}
+.timecard-stub {
+  border-radius: 0 0 0.875rem 0.875rem;
+  border-top: 2px dashed var(--line);
+}
+.timecard-main:not(:last-child) {
+  -webkit-mask:
+    radial-gradient(circle 0.55rem at 0 100%, transparent 97%, var(--c-ink)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 0.55rem at 100% 100%, transparent 97%, var(--c-ink)) 100% 0 / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 0.55rem at 0 100%, transparent 97%, var(--c-ink)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 0.55rem at 100% 100%, transparent 97%, var(--c-ink)) 100% 0 / 51% 100% no-repeat;
+}
+.timecard-main:last-child {
+  border-radius: 0.875rem;
+}
+.timecard-stub {
+  -webkit-mask:
+    radial-gradient(circle 0.55rem at 0 0, transparent 97%, var(--c-ink)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 0.55rem at 100% 0, transparent 97%, var(--c-ink)) 100% 0 / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 0.55rem at 0 0, transparent 97%, var(--c-ink)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 0.55rem at 100% 0, transparent 97%, var(--c-ink)) 100% 0 / 51% 100% no-repeat;
+}
+
+/* Timbro a doppio bordo; finché l'orario manca, resta la casella tratteggiata. */
+.stamp {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: 0.3rem;
+  outline: 1px solid var(--stamp);
+  outline-offset: 2px;
+  color: var(--stamp);
+  transform: rotate(-2deg);
+}
+.stamp-blank {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border: 1.5px dashed var(--axis);
+  border-radius: 0.3rem;
+  color: var(--muted);
+}
+
+/* Scomparto della settimana: plastica colorata che si riempie con le ore lavorate. */
+.slot {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--tint) 34%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 var(--glint),
+    inset 0 0 0 1px color-mix(in oklab, var(--tint) 70%, var(--ink) 12%);
+}
+.slot > i {
+  position: absolute;
+  inset: 0;
+  background: var(--tint);
+  transform-origin: bottom;
+}
+
+/* Il timbro appena battuto: cade e si ferma. */
+.stamp-in {
+  animation: stamp-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes stamp-in {
+  from {
+    transform: rotate(-2deg) scale(1.35);
+    opacity: 0;
+  }
+}

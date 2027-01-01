@@ -538,9 +538,15 @@ test.describe('telefono in inglese', () => {
   })
 })
 
-test('sfondo semplice e santo patrono', async ({ page }) => {
+test('aspetto Ticket, poi di nuovo Cielo, e santo patrono', async ({ page }) => {
   await openApp(page, rome(DAY, '08:00'), { route: 'impostazioni' })
-  await button(page, 'Semplice').click()
+  const look = page.locator('html')
+  await expect(look).toHaveAttribute('data-look', 'sky')
+  await button(page, 'Ticket').click()
+  await expect(look).toHaveAttribute('data-look', 'ticket')
+  await page.reload()
+  await expect(look).toHaveAttribute('data-look', 'ticket')
+  await expect(button(page, 'Ticket')).toHaveAttribute('aria-pressed', 'true')
   await button(page, /Santo patrono/).click()
   await page.getByLabel('Giorno').selectOption('14')
   await page.getByLabel('Mese').selectOption('1')
@@ -548,7 +554,11 @@ test('sfondo semplice e santo patrono', async ({ page }) => {
   await expect(button(page, /Santo patrono/)).toContainText('14 gennaio')
   await goTo(page, 'Home')
   await expect(page.getByTestId('hero-time')).toHaveText('Santo patrono')
-  await expect(page.locator('[data-sky]')).toHaveCount(0)
+  await goTo(page, 'Impostazioni')
+  await button(page, 'Cielo').click()
+  await expect(look).toHaveAttribute('data-look', 'sky')
+  await goTo(page, 'Home')
+  await expect(page.getByTestId('hero-time')).toHaveText('Santo patrono')
 })
 
 test('backup, cancellazione e ripristino', async ({ page }) => {
@@ -661,41 +671,46 @@ test.describe('telefono impostato su un altro fuso', () => {
   })
 })
 
-test('Home visibile senza scorrere, anche con un avviso', async ({ page }, info) => {
-  // 647: iPhone SE con l'app installata, tolta la barra di stato.
-  if (info.project.name === 'iphone') await page.setViewportSize({ width: 375, height: 647 })
-  const pending: SeedDay = { date: '2027-01-12', in: '08:15' }
-  const holiday: SeedDay = { date: '2027-06-02', in: '08:00', absence: { kind: 'festivita', minutes: null } }
-  const cases: [string, number, SeedDay[]][] = [
-    ['prima, senza avvisi', rome(DAY, '08:00'), []],
-    ['prima', rome(DAY, '08:00'), [pending]],
-    ['in corso', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15' }]],
-    ['uscita anticipata', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15', early: 30 }]],
-    ['uscita anticipata raggiunta', rome(DAY, '16:40'), [pending, { date: DAY, in: '08:15', early: 30 }]],
-    ['straordinario', rome(DAY, '17:30'), [pending, { date: DAY, in: '08:15' }]],
-    ['completa', rome(DAY, '18:00'), [pending, { date: DAY, in: '08:15', out: '17:15' }]],
-    ['recupero', rome(DAY, '08:00'), [pending, { date: DAY, absence: { kind: 'recupero', minutes: null } }]],
-    ['festa dal nome lungo', rome('2027-06-02', '10:00'), [pending]],
-    ['festa lavorata', rome('2027-06-02', '10:00'), [pending, holiday]],
-  ]
-  for (const [name, now, days] of cases) {
-    // Le due lingue si alternano: ogni frase inglese lunga capita con un avviso in alto.
-    const language = cases.findIndex((c) => c[0] === name) % 2 ? 'en' : 'it'
-    await openApp(page, now, { days, settings: { language } })
-    // Il secondo carattere è molto largo: copre le differenze tra un telefono e l'altro.
-    for (const font of ['system-ui', 'DejaVu Sans, Verdana']) {
-      await page.addStyleTag({ content: `body, button { font-family: ${font} !important }` })
-      await expect.poll(
-        () => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight),
-        { message: `${name}, ${font}`, timeout: 1500 },
-      ).toBeLessThanOrEqual(0)
+// 'plain' è il Ticket.
+const LOOKS = [['Cielo', 'sky'], ['Ticket', 'plain']] as const
+
+for (const [look, background] of LOOKS) {
+  test(`Home visibile senza scorrere, anche con un avviso: ${look}`, async ({ page }, info) => {
+    // 647: iPhone SE con l'app installata, tolta la barra di stato.
+    if (info.project.name === 'iphone') await page.setViewportSize({ width: 375, height: 647 })
+    const pending: SeedDay = { date: '2027-01-12', in: '08:15' }
+    const holiday: SeedDay = { date: '2027-06-02', in: '08:00', absence: { kind: 'festivita', minutes: null } }
+    const cases: [string, number, SeedDay[]][] = [
+      ['prima, senza avvisi', rome(DAY, '08:00'), []],
+      ['prima', rome(DAY, '08:00'), [pending]],
+      ['in corso', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15' }]],
+      ['uscita anticipata', rome(DAY, '14:00'), [pending, { date: DAY, in: '08:15', early: 30 }]],
+      ['uscita anticipata raggiunta', rome(DAY, '16:40'), [pending, { date: DAY, in: '08:15', early: 30 }]],
+      ['straordinario', rome(DAY, '17:30'), [pending, { date: DAY, in: '08:15' }]],
+      ['completa', rome(DAY, '18:00'), [pending, { date: DAY, in: '08:15', out: '17:15' }]],
+      ['recupero', rome(DAY, '08:00'), [pending, { date: DAY, absence: { kind: 'recupero', minutes: null } }]],
+      ['festa dal nome lungo', rome('2027-06-02', '10:00'), [pending]],
+      ['festa lavorata', rome('2027-06-02', '10:00'), [pending, holiday]],
+    ]
+    for (const [name, now, days] of cases) {
+      // Le due lingue si alternano: ogni frase inglese lunga capita con un avviso in alto.
+      const language = cases.findIndex((c) => c[0] === name) % 2 ? 'en' : 'it'
+      await openApp(page, now, { days, settings: { language, background } })
+      // Il secondo carattere è molto largo: copre le differenze tra un telefono e l'altro.
+      for (const font of ['system-ui', 'DejaVu Sans, Verdana']) {
+        await page.addStyleTag({ content: `body, button { font-family: ${font} !important }` })
+        await expect.poll(
+          () => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight),
+          { message: `${name}, ${font}`, timeout: 1500 },
+        ).toBeLessThanOrEqual(0)
+      }
     }
-  }
-})
+  })
+}
 
 // 320 è il telefono più stretto ancora in uso, 393 l'iPhone più diffuso.
-for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en', w]] as const)) {
-  test(`campi e testi restano nello schermo: ${width} punti, ${language}`, async ({ page }) => {
+for (const [language, width, look, background] of [320, 375, 393].flatMap((w) => LOOKS.flatMap((l) => [['it', w, ...l], ['en', w, ...l]] as const))) {
+  test(`campi e testi restano nello schermo: ${width} punti, ${language}, ${look}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width, height: 740 })
     const words = language === 'it' ? italian : en
@@ -714,7 +729,7 @@ for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en'
     const days: SeedDay[] = [
       ...SAMPLE, { date: '2027-01-20', absence: { kind: 'recupero', minutes: null }, note: 'Una nota piuttosto lunga da mostrare' },
     ]
-    await openApp(page, rome(DAY, '08:00'), { days, settings: { language } })
+    await openApp(page, rome(DAY, '08:00'), { days, settings: { language, background } })
     // Un carattere molto largo copre le differenze tra un telefono e l'altro.
     await page.addStyleTag({ content: 'body, button, input, select, textarea { font-family: DejaVu Sans, Verdana !important }' })
     for (const [route, open] of panels) {
@@ -733,12 +748,12 @@ for (const [language, width] of [320, 375, 393].flatMap((w) => [['it', w], ['en'
   })
 }
 
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`accessibilità, tema ${scheme}`, () => {
+for (const [scheme, look, background] of LOOKS.flatMap((l) => [['light', ...l], ['dark', ...l]] as const)) {
+  test.describe(`accessibilità, tema ${scheme}, ${look}`, () => {
     test.use({ colorScheme: scheme, contextOptions: { reducedMotion: 'reduce' } })
     for (const route of ['', 'storico', 'statistiche', 'impostazioni']) {
       test(route || 'home', async ({ page }) => {
-        await openApp(page, rome(DAY, '14:32'), { days: [...SAMPLE, { date: DAY, in: '08:15' }], route })
+        await openApp(page, rome(DAY, '14:32'), { days: [...SAMPLE, { date: DAY, in: '08:15' }], settings: { background }, route })
         const scan = async () => {
           const { violations } = await new AxeBuilder({ page }).analyze()
           return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)

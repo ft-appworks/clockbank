@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { Theme } from '../data/db'
 
-export const PAGE = { light: '#f7f4eb', dark: '#121c18' }
+export const PAGE = { light: '#f5f5fa', dark: '#101017' }
 const isDarkNow = () => document.documentElement.dataset.theme === 'dark'
 const listeners = new Set<() => void>()
 

@@ -33,3 +33,6 @@ export function useData(): AppData {
   if (!data) throw new Error('useData richiede DataContext')
   return data
 }
+
+/** L'aspetto scelto nelle Impostazioni: il Ticket oppure, altrimenti, il Cielo. */
+export const useTicket = () => useData().settings.background === 'plain'

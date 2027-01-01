@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast && (
           <div
             key={toast.id}
-            className="toast-in fixed inset-x-4 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex min-h-13 max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-1.5 pr-2 pl-4 text-[0.95rem] text-bg"
+            className="toast-in fixed inset-x-4 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex min-h-13 max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-1.5 pr-2 pl-4 text-[0.95rem] text-bg shadow-lg"
           >
             <span className="py-2">{toast.message}</span>
             <button

@@ -12,22 +12,26 @@ const TABS = [
 
 export function NavBar({ route }: { route: Route }) {
   return (
-    <nav aria-label={t.nav.label} className="fixed inset-x-0 bottom-0 z-10 border-t border-axis bg-tray pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto flex max-w-lg px-2">
+    <nav
+      aria-label={t.nav.label}
+      className="tab-bar pointer-events-none fixed inset-x-0 bottom-0 z-10"
+    >
+      <ul className="pointer-events-auto mx-auto flex max-w-lg rounded-[2rem] bg-card px-1">
         {TABS.map(({ route: target, key, Icon }) => {
           const active = target === route
           return (
             <li key={target} className="flex-1">
-              {/* La sezione aperta è una linguetta attaccata alla pagina. */}
               <a
                 href={routeHref(target)}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
-                  '-mt-px flex h-16 flex-col items-center justify-center gap-0.5 rounded-b-2xl text-xs font-semibold',
-                  active ? 'border border-t-0 border-axis bg-(--tab) text-primary' : 'text-(--nav-ink)',
+                  'flex h-16 flex-col items-center justify-center gap-0.5 text-[0.72rem] font-semibold ticket:-mt-px ticket:rounded-b-2xl ticket:text-xs',
+                  active ? 'text-primary ticket:border ticket:border-t-0 ticket:border-axis ticket:bg-(--tab)' : 'text-muted ticket:text-(--nav-ink)',
                 )}
               >
-                <Icon size={22} strokeWidth={active ? 2.4 : 1.9} aria-hidden />
+                <span className={cx('rounded-full px-4 py-0.5 transition-colors ticket:p-0', active && 'bg-primary text-primary-ink ticket:bg-transparent ticket:text-primary')}>
+                  <Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden />
+                </span>
                 {t.nav[key]}
               </a>
             </li>

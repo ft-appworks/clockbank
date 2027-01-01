@@ -5,11 +5,10 @@ import { t } from '../i18n'
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ')
 
-/** Chi è in credito si vede in verde; il debito resta in inchiostro, con il suo segno. */
 export const toneOf = (minutes: number) =>
-  minutes > 0 ? 'text-pos' : minutes < 0 ? 'text-ink' : 'text-muted'
+  minutes > 0 ? 'text-pos' : minutes < 0 ? 'text-neg ticket:text-ink' : 'text-muted'
 
-/** Il segno rende il saldo leggibile anche senza colore. */
+/** Verde, rosso o neutro; il segno rende il saldo leggibile anche senza colore. */
 export function Balance({
   minutes, short, plain, className,
 }: { minutes: number; short?: boolean; plain?: boolean; className?: string }) {
@@ -21,12 +20,12 @@ export function Balance({
 }
 
 const BUTTON = {
-  primary: 'key bg-primary text-primary-ink',
-  soft: 'key bg-card text-ink',
-  card: 'key bg-card text-ink',
-  plain: 'key bg-card text-ink',
-  danger: 'key bg-card text-neg',
-  ghost: 'press text-primary underline underline-offset-4',
+  primary: 'bg-primary text-primary-ink',
+  soft: 'bg-primary-soft text-primary ticket:bg-card ticket:text-ink',
+  card: 'bg-card text-primary ticket:text-ink',
+  plain: 'bg-field text-ink ticket:bg-card',
+  danger: 'bg-neg-soft text-neg ticket:bg-card',
+  ghost: 'text-primary ticket:underline ticket:underline-offset-4',
 }
 
 export function Button({
@@ -37,7 +36,8 @@ export function Button({
       type="button"
       {...props}
       className={cx(
-        'inline-flex min-h-12 items-center justify-center gap-2 px-5 font-semibold',
+        tone !== 'ghost' && 'key',
+        'press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-semibold disabled:opacity-45',
         BUTTON[tone],
         className,
       )}
@@ -46,13 +46,13 @@ export function Button({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('label bg-card', className)}>{children}</div>
+  return <div className={cx('label rounded-3xl bg-card', className)}>{children}</div>
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-7">
-      <h2 className="mb-2 text-lg font-bold tracking-tight">{title}</h2>
+    <section className="mt-6 ticket:mt-7">
+      <h2 className="mb-2 px-1 text-sm font-semibold text-muted ticket:px-0 ticket:text-lg ticket:font-bold ticket:tracking-tight ticket:text-ink">{title}</h2>
       {children}
     </section>
   )
@@ -93,7 +93,7 @@ export function Sheet({
             type="button"
             onClick={leave}
             aria-label={t.common.close}
-            className="key -mr-1 grid size-11 shrink-0 place-items-center bg-card text-ink"
+            className="key press -mr-1 grid size-12 shrink-0 place-items-center rounded-full bg-field text-muted ticket:size-11 ticket:rounded-2xl ticket:bg-card ticket:text-ink"
           >
             <X size={20} />
           </button>
@@ -146,7 +146,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="seg flex rounded-2xl bg-field p-1">
+    <div role="group" aria-label={label} className="seg flex rounded-2xl bg-(--seg) p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -154,8 +154,8 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold whitespace-nowrap',
-            o.value === value ? 'bg-selected text-ink shadow-[0_0_0_1px_var(--axis)]' : 'text-muted',
+            'min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold whitespace-nowrap transition-colors',
+            o.value === value ? 'bg-selected text-ink shadow-sm ticket:shadow-[0_0_0_1px_var(--axis)]' : 'text-muted',
           )}
         >
           {o.label}
@@ -172,8 +172,8 @@ export function Chip({ active, className, ...props }: ButtonHTMLAttributes<HTMLB
       aria-pressed={active}
       {...props}
       className={cx(
-        'key min-h-12 px-2 text-[0.95rem] font-semibold',
-        active ? 'bg-primary-soft text-pos [--rim:var(--primary-deep)]' : 'bg-card text-ink',
+        'key press min-h-12 rounded-2xl px-2 text-[0.95rem] font-semibold',
+        active ? 'bg-primary text-primary-ink ticket:bg-primary-soft ticket:text-pos' : 'bg-field text-ink ticket:bg-card',
         className,
       )}
     />

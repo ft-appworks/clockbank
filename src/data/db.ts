@@ -6,6 +6,7 @@ import type { Language } from '../i18n'
 import { upgradeDay, upgradeSettings, type SettingsV1, type WorkDayV1 } from './migrate'
 
 export type Theme = 'auto' | 'light' | 'dark'
+/** 'plain' è l'aspetto Ticket: il nome resta quello che si trova nei backup già salvati. */
 export type Background = 'sky' | 'plain'
 
 export interface Settings {

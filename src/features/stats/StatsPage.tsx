@@ -12,7 +12,7 @@ import {
   type DateKey, type MonthKey,
 } from '../../domain/time'
 import { absenceLabel, dayStatus, isAbsent, type AbsenceKind } from '../../domain/workday'
-import { useData } from '../../hooks/useData'
+import { useData, useTicket } from '../../hooks/useData'
 import { t } from '../../i18n'
 import { useToday } from '../../hooks/useNow'
 import { AbsenceSheet } from '../history/AbsenceSheet'
@@ -27,6 +27,7 @@ type Range = (typeof RANGES)[number]
 const MONTHS_AHEAD = 12
 
 export function StatsPage() {
+  const ticket = useTicket()
   const { days, ledger, settings, total } = useData()
   const today = useToday()
   const [month, setMonth] = useState<MonthKey>(() => monthOf(today))
@@ -50,23 +51,36 @@ export function StatsPage() {
     [ledger, range, today],
   )
 
+  const tiles = (
+    <>
+      <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
+      <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
+      <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
+      <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
+      <Tile label={t.stats.days} value={s.days} />
+      <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
+    </>
+  )
+
   return (
     <div className="pb-4">
       <PageHeader title={t.nav.stats} />
 
-      <div className="band mt-2 overflow-hidden pt-4">
-        <p className="px-5 font-medium text-muted">{t.stats.total}</p>
-        <p data-testid="stats-total" className="px-5"><Balance minutes={total} plain className="text-[clamp(2rem,11.5vw,3.25rem)] leading-tight font-bold tracking-[-0.035em]" /></p>
-        {points.length > 1 ? <Ridge points={points} /> : <div className="h-4" />}
+      <div className="hero-tile mt-2 overflow-hidden rounded-[1.75rem] pt-4 ticket:rounded-3xl">
+        <p className="px-5 text-sm text-muted ticket:text-base ticket:font-medium">{t.stats.total}</p>
+        <p data-testid="stats-total" className="px-5"><Balance minutes={total} plain className="text-[clamp(2rem,10.5vw,3rem)] leading-tight font-bold tracking-tight ticket:text-[clamp(2rem,11.5vw,3.25rem)] ticket:tracking-[-0.035em]" /></p>
+        {points.length > 1 ? <Ridge points={points} ticket={ticket} /> : <div className="h-4" />}
       </div>
 
-      <Card className="mt-4 px-5 py-4 max-[349px]:px-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-muted">{t.stats.thisWeek}</p>
-          <p className="text-xl font-bold tracking-tight">{formatDuration(week.worked)}</p>
-        </div>
-        <WeekSlots rows={weekRows} monday={monday} today={today} />
-      </Card>
+      {ticket && (
+        <Card className="mt-4 px-5 py-4 max-[349px]:px-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-muted">{t.stats.thisWeek}</p>
+            <p className="text-xl font-bold tracking-tight">{formatDuration(week.worked)}</p>
+          </div>
+          <WeekSlots rows={weekRows} monday={monday} today={today} />
+        </Card>
+      )}
 
       <Section title={t.stats.month}>
         <MonthNav month={month} years={availableYears(days, today, last)} last={last} onChange={setMonth} />
@@ -82,19 +96,23 @@ export function StatsPage() {
             else setEditing({ newDate: date })
           }}
         />
-        <Button tone="soft" className="mt-4 w-full" onClick={() => setAbsenceFrom(isFuture ? from : today)}>
+        <Button tone={ticket ? 'soft' : 'primary'} className="mt-3 w-full ticket:mt-4" onClick={() => setAbsenceFrom(isFuture ? from : today)}>
           <CalendarOff size={18} aria-hidden /> {t.common.markAbsence}
         </Button>
-        <p className="mt-3 text-sm text-muted">{t.stats.tapDay}</p>
-        {!isFuture && (
-          <Card className="mt-4 grid grid-cols-2 overflow-hidden">
-            <Tile label={t.stats.overtime} value={<Balance minutes={s.overtime} />} />
-            <Tile label={t.stats.deficit} value={<Balance minutes={s.deficit} />} />
-            <Tile label={t.stats.worked} value={formatDuration(s.worked)} />
-            <Tile label={t.stats.monthBalance} value={<Balance minutes={s.balance} />} />
-            <Tile label={t.stats.days} value={s.days} />
-            <Tile label={t.stats.average} value={s.days ? formatDuration(s.average) : '-'} />
-          </Card>
+        <p className="mt-2 text-center text-sm text-muted ticket:mt-3 ticket:text-left">{t.stats.tapDay}</p>
+        {ticket ? (
+          !isFuture && <Card className="mt-4 grid grid-cols-2 overflow-hidden">{tiles}</Card>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Card className={cx('flex flex-col justify-between gap-3 px-5 py-3.5 max-[349px]:px-3.5', isFuture ? 'col-span-2' : 'row-span-2')}>
+              <div>
+                <p className="text-sm text-muted">{t.stats.thisWeek}</p>
+                <p className="mt-0.5 text-xl font-semibold tracking-tight">{formatDuration(week.worked)}</p>
+              </div>
+              <WeekBars rows={weekRows} monday={monday} today={today} />
+            </Card>
+            {!isFuture && tiles}
+          </div>
         )}
       </Section>
 
@@ -150,27 +168,55 @@ function absenceText({ days, minutes }: AbsenceTotal): string {
 
 function Tile({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="border-line px-5 py-3 not-nth-[-n+2]:border-t odd:border-r max-[349px]:px-3.5">
+    <div className="rounded-3xl bg-card px-5 py-3.5 max-[349px]:px-3.5 ticket:rounded-none ticket:border-line ticket:bg-transparent ticket:py-3 ticket:not-nth-[-n+2]:border-t ticket:odd:border-r">
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-0.5 text-lg font-bold tracking-tight">{value}</p>
+      <p className="mt-0.5 text-xl font-semibold tracking-tight max-[349px]:text-lg ticket:text-lg ticket:font-bold">{value}</p>
     </div>
   )
 }
 
-/** Andamento della banca ore in una sola linea. Il grafico completo sta in fondo. */
-function Ridge({ points }: { points: TrendPoint[] }) {
+/** Andamento della banca ore: colline con il sole sull'ultimo giorno, oppure una sola linea nel Ticket. Il grafico completo sta in fondo. */
+function Ridge({ points, ticket }: { points: TrendPoint[]; ticket: boolean }) {
   const values = points.map((p) => p.balance)
   const [low, high] = [Math.min(0, ...values), Math.max(1, ...values)]
   const days = Math.max(1, daysBetween(points[0]!.date, points.at(-1)!.date))
-  const at = (p: TrendPoint) => [(daysBetween(points[0]!.date, p.date) / days) * 100, 100 - ((p.balance - low) / (high - low)) * 100] as const
+  const at = (p: TrendPoint) => [(daysBetween(points[0]!.date, p.date) / days) * (ticket ? 100 : 94), 100 - ((p.balance - low) / (high - low)) * 100] as const
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${at(p).map((n) => n.toFixed(1)).join(' ')}`).join('')
   const [x, y] = at(points.at(-1)!)
+  if (ticket) {
+    return (
+      <div className="relative mx-5 mt-4 mb-5 h-16" aria-hidden>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible">
+          <path d={line} fill="none" stroke="var(--tile-line)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <i className="absolute size-2.5 -translate-1/2 rounded-full bg-(--tile-line)" style={{ left: `${x}%`, top: `${y}%` }} />
+      </div>
+    )
+  }
   return (
-    <div className="relative mx-5 mt-4 mb-5 h-16" aria-hidden>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible">
-        <path d={line} fill="none" stroke="var(--band-line)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    <div className="relative mt-5 h-20" aria-hidden>
+      <svg viewBox="0 0 100 112" preserveAspectRatio="none" className="h-full w-full overflow-visible">
+        <path d={`${line}L100 ${y}V112H0Z`} fill="#fff" opacity="0.18" />
+        <path d={`${line}L100 ${y}`} fill="none" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      <i className="absolute size-2.5 -translate-1/2 rounded-full bg-(--band-line)" style={{ left: `${x}%`, top: `${y}%` }} />
+      <i className="celestial sun scale-75" style={{ left: `${x}%`, top: `${y / 1.12}%` }} />
+    </div>
+  )
+}
+
+/** Ore lavorate giorno per giorno, da lunedì a domenica. */
+function WeekBars({ rows, monday, today }: { rows: LedgerRow[]; monday: DateKey; today: DateKey }) {
+  const worked = t.stats.weekInitials.map((_, i) =>
+    rows.find((r) => r.day.date === addDays(monday, i))?.result?.worked ?? 0)
+  const highest = Math.max(480, ...worked)
+  return (
+    <div className="flex h-20 justify-between gap-1" aria-hidden>
+      {worked.map((minutes, i) => (
+        <span key={i} className={cx('flex flex-1 flex-col items-center justify-end gap-1 text-xs', addDays(monday, i) === today ? 'font-bold' : 'text-muted')}>
+          <i className={cx('w-full max-w-5 rounded-md', minutes ? 'bg-primary' : 'bg-line')} style={{ height: `${Math.max(6, (minutes / highest) * 78)}%` }} />
+          {t.stats.weekInitials[i]}
+        </span>
+      ))}
     </div>
   )
 }
@@ -215,13 +261,13 @@ function cellOf(date: DateKey, row: LedgerRow | undefined, patronSaint: MonthDay
   }
   if (!result) {
     return status === 'running'
-      ? { tone: 'bg-primary-soft text-pos', text: '…', spoken: t.stats.inProgress }
-      : { tone: 'border border-dashed border-muted text-warn', text: <CircleAlert size={13} aria-hidden />, spoken: t.stats.incomplete }
+      ? { tone: 'bg-primary-soft text-primary ticket:text-pos', text: '…', spoken: t.stats.inProgress }
+      : { tone: 'bg-warn-soft text-warn ticket:border ticket:border-dashed ticket:border-muted ticket:bg-transparent', text: <CircleAlert size={13} aria-hidden />, spoken: t.stats.incomplete }
   }
   const { balance } = result
-  if (balance === 0) return { tone: 'border border-line text-ink', text: '0', spoken: t.stats.even }
+  if (balance === 0) return { tone: 'bg-field text-muted ticket:border ticket:border-line ticket:bg-transparent ticket:text-ink', text: '0', spoken: t.stats.even }
   return {
-    tone: balance > 0 ? 'bg-pos-soft text-pos' : 'bg-field text-ink',
+    tone: balance > 0 ? 'bg-pos-soft text-pos' : 'bg-neg-soft text-neg ticket:bg-field ticket:text-ink',
     text: formatBalanceTiny(balance),
     spoken: formatBalance(balance),
   }
@@ -254,7 +300,7 @@ function Calendar({
               type="button"
               onClick={() => onOpen(date)}
               className={cx(
-                'press flex h-12 flex-col items-center justify-center rounded-xl',
+                'press flex h-13 ticket:h-12 flex-col items-center justify-center rounded-xl',
                 tone,
                 date === today && 'ring-2 ring-primary ring-inset',
               )}
@@ -268,11 +314,14 @@ function Calendar({
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-xs text-muted">
         {([
-          ['bg-pos-soft', t.stats.legend.positive], ['bg-field', t.stats.legend.negative], ['border border-line', t.stats.legend.even],
-          ['border border-dashed border-muted', t.stats.legend.incomplete], ['bg-absence-soft', t.stats.legend.absence],
+          ['bg-pos ticket:bg-pos-soft', t.stats.legend.positive],
+          ['bg-neg ticket:bg-field', t.stats.legend.negative],
+          ['bg-muted ticket:border ticket:border-line ticket:bg-transparent', t.stats.legend.even],
+          ['bg-warn ticket:border ticket:border-dashed ticket:border-muted ticket:bg-transparent', t.stats.legend.incomplete],
+          ['bg-absence ticket:bg-absence-soft', t.stats.legend.absence],
         ] as const).map(([color, label]) => (
           <li key={label} className="flex items-center gap-1.5">
-            <span className={cx('size-3.5 rounded-[0.25rem]', color)} aria-hidden /> {label}
+            <span className={cx('size-2.5 rounded-full ticket:size-3.5 ticket:rounded-[0.25rem]', color)} aria-hidden /> {label}
           </li>
         ))}
       </ul>

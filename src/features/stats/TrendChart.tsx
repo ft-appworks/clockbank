@@ -94,7 +94,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
             <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="12" fill="var(--muted)" className="tabular-nums">{tickLabel(tick)}</text>
           </g>
         ))}
-        <path d={area} fill="var(--primary)" opacity="0.08" />
+        <path d={area} fill="var(--primary)" opacity="0.1" />
         <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {shown && (
           <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--axis)" />

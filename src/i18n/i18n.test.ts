@@ -17,7 +17,7 @@ function texts(node: unknown, path = ''): [string, string][] {
 }
 
 // Parole uguali nelle due lingue, o prive di significato linguistico.
-const SAME = /^(nav\.home|settings\.iosSteps\.\d\.\d|absences\.\w+\.letter|stats\.weekInitials\.\d|home\.remaining\.\d|editor\.worked\.\d)$/
+const SAME = /^(nav\.home|settings\.backgrounds\.plain|settings\.iosSteps\.\d\.\d|absences\.\w+\.letter|stats\.weekInitials\.\d|home\.remaining\.\d|editor\.worked\.\d)$/
 
 describe('dizionari', () => {
   // Le funzioni ricevono numeri anche dove si aspettano nomi: basta che abbiano toLowerCase.

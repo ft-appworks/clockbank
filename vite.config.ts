@@ -87,8 +87,8 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f7f4eb',
-        theme_color: '#f7f4eb',
+        background_color: '#f5f5fa',
+        theme_color: '#f5f5fa',
         categories: ['productivity'],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

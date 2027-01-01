@@ -13,19 +13,21 @@ import { formatBalanceShort, formatCountdown, formatDuration } from '../../domai
 import { holidayName } from '../../domain/holidays'
 import { dayDefaults } from '../../domain/schedule'
 import {
-  addMinutes, dateKeyOf, formatLongDay, formatShortDay, instantTime, minutesBetween, timeOf, toInstant, type Instant,
+  addMinutes, dateKeyOf, formatLongDay, formatShortDay, instantTime, minutesBetween, timeOf, toInstant,
 } from '../../domain/time'
 import {
-  absenceLabel, dayResult, dueMinutes, expectedExit, homeState, liveShift,
+  absenceLabel, dayResult, dueMinutes, homeState, liveShift,
   LONG_SHIFT_MINUTES, SHORT_SHIFT_MINUTES, type WorkDay,
 } from '../../domain/workday'
 import { t } from '../../i18n'
-import { useData } from '../../hooks/useData'
+import { useData, useTicket } from '../../hooks/useData'
 import { routeHref } from '../../hooks/useHashRoute'
 import { useNow } from '../../hooks/useNow'
 import { AbsenceSheet } from '../history/AbsenceSheet'
 import { DayEditor, type EditorTarget } from '../history/DayEditor'
 import { BreakSheet, EarlyExitSheet, ReminderSheet } from './sheets'
+import { SkyFace } from './SkyFace'
+import { TicketFace } from './TicketFace'
 
 type OpenSheet =
   | 'early' | 'break' | 'reminder' | 'forgot' | 'absence'
@@ -39,6 +41,7 @@ const COOLDOWN_MS = 1500
 
 export function HomePage() {
   const { days, settings, total } = useData()
+  const ticket = useTicket()
   const now = useNow()
   const toast = useToast()
   const update = useUpdate()
@@ -114,15 +117,62 @@ export function HomePage() {
     absent: t.home.status.absent,
   }[kind]
 
+  /** Ciò che conta adesso: etichetta, valore e spiegazione. Ogni aspetto li dispone a modo suo. */
+  const [label, value, detail]: [string, string, ReactNode] =
+    kind === 'before'
+      ? [
+          due > 0 ? t.home.ifYouEnterNow : holiday ? t.home.holidayToday : t.home.today,
+          due > 0 ? instantTime(hypotheticalExit) : (holiday ?? t.home.free),
+          closedOvernight
+            ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!))
+            : due === 0
+              ? t.home.allOvertime
+              : day?.absence?.minutes
+                ? t.home.workAndAbsence(formatDuration(due), formatDuration(day.absence.minutes), absenceLabel(day.absence.kind))
+                : t.home.workAndBreak(formatDuration(due), plan.breakMinutes),
+        ]
+      : live && due === 0
+        ? [
+            t.home.overtimeToday, formatBalanceShort(live.overtimeMinutes),
+            <>{t.home.nothingDue}{plan.breakMinutes > 0 && t.home.breakExcluded(plan.breakMinutes)}</>,
+          ]
+        : live
+          ? [
+              live.earlyMark === null ? t.home.expectedExit : t.home.earlyExit, instantTime(live.exit),
+              live.remainingSeconds > 0 ? (
+                <>{t.home.remaining[0]}<strong className="font-semibold whitespace-nowrap text-ink tabular-nums" data-testid="countdown">{formatCountdown(live.remainingSeconds)}</strong>{t.home.remaining[1]}</>
+              ) : live.overtimeMinutes > 0 ? (
+                <strong className="font-semibold text-ink ticket:text-pos" data-testid="overtime">{t.home.overtime(formatBalanceShort(live.overtimeMinutes))}</strong>
+              ) : (
+                <strong className="font-semibold text-ink">{t.home.canLeave}</strong>
+              ),
+            ]
+          : kind === 'complete'
+            ? [
+                t.home.actualExit, instantTime(day!.clockOut!),
+                <>{t.home.worked(formatDuration(result!.worked))} <Balance minutes={result!.balance} short plain={!ticket} className={ticket ? 'ml-1' : 'block text-ink'} /></>,
+              ]
+            : kind === 'incomplete'
+              ? [day!.clockIn ? t.common.entry : t.common.exit, instantTime(day!.clockIn ?? day!.clockOut!), t.home.incomplete(day!.clockIn !== null)]
+              : [
+                  t.home.today, absenceLabel(day!.absence!.kind),
+                  day!.note || (result!.balance < 0 ? t.home.fromTimeBank(formatDuration(result!.balance)) : t.home.balanceUnchanged),
+                ]
+  const face = {
+    now, kind, day, due, live, plan, label, value, detail, hypotheticalExit,
+    /** Una parola o una durata, più piccola di un orario e libera di andare a capo. */
+    word: kind === 'absent' || (due === 0 && (kind === 'before' || kind === 'running')),
+  }
+
   return (
     <div className="flex min-h-[calc(100dvh-var(--tab-space)-max(0.75rem,env(safe-area-inset-top)))] flex-col gap-3 pb-1 short:gap-2">
       <h1 className="sr-only">{t.nav.home}</h1>
-      <header className="flex items-start justify-between">
+      <header className="flex items-start justify-between px-1 ticket:px-0">
         <div>
-          <p className="text-xl leading-tight font-bold tracking-tight">{formatLongDay(today)}</p>
-          <p className="text-muted" data-testid="status">{status}</p>
+          <p className="text-lg font-semibold ticket:text-xl ticket:leading-tight ticket:font-bold ticket:tracking-tight">{formatLongDay(today)}</p>
+          <p className="text-sm text-muted ticket:text-base" data-testid="status">{status}</p>
         </div>
-        <time className="font-mono text-lg leading-tight font-medium" aria-label={t.home.now}>{timeOf(now)}</time>
+        <time className="text-lg font-semibold tabular-nums ticket:font-mono ticket:leading-tight ticket:font-medium" aria-label={t.home.now}>{timeOf(now)}</time>
       </header>
 
       {update ? (
@@ -144,101 +194,29 @@ export function HomePage() {
         )
       )}
 
-      <section className="timecard flex flex-1 flex-col">
-        <div className="timecard-main flex flex-1 flex-col bg-card px-5 pt-4 pb-4 short:pt-3 short:pb-2.5">
-          {kind === 'before' && due > 0 && (
-            <Figure label={t.home.ifYouEnterNow} value={instantTime(hypotheticalExit)}>
-              {closedOvernight
-                ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!))
-                : day?.absence?.minutes
-                  ? t.home.workAndAbsence(formatDuration(due), formatDuration(day.absence.minutes), absenceLabel(day.absence.kind))
-                  : t.home.workAndBreak(formatDuration(due), plan.breakMinutes)}
-            </Figure>
-          )}
-          {kind === 'before' && due === 0 && (
-            <Figure label={holiday ? t.home.holidayToday : t.home.today} value={holiday ?? t.home.free} word>
-              {closedOvernight ? t.home.closedOvernight(instantTime(closedOvernight.clockOut!)) : t.home.allOvertime}
-            </Figure>
-          )}
-          {live && due > 0 && (
-            <Figure label={live.earlyMark === null ? t.home.expectedExit : t.home.earlyExit} value={instantTime(live.exit)}>
-              {live.remainingSeconds > 0 ? (
-                <>{t.home.remaining[0]}<strong className="font-semibold whitespace-nowrap text-ink tabular-nums" data-testid="countdown">{formatCountdown(live.remainingSeconds)}</strong>{t.home.remaining[1]}</>
-              ) : live.overtimeMinutes > 0 ? (
-                <strong className="font-semibold text-pos" data-testid="overtime">{t.home.overtime(formatBalanceShort(live.overtimeMinutes))}</strong>
-              ) : (
-                <strong className="font-semibold text-ink">{t.home.canLeave}</strong>
-              )}
-            </Figure>
-          )}
-          {live && due === 0 && (
-            <Figure label={t.home.overtimeToday} value={formatBalanceShort(live.overtimeMinutes)} word>
-              {t.home.nothingDue}{plan.breakMinutes > 0 && t.home.breakExcluded(plan.breakMinutes)}
-            </Figure>
-          )}
-          {kind === 'complete' && day && result && (
-            <Figure label={t.home.actualExit} value={instantTime(day.clockOut!)}>
-              {t.home.worked(formatDuration(result.worked))} <Balance minutes={result.balance} short className="ml-1" />
-            </Figure>
-          )}
-          {kind === 'incomplete' && day && (
-            <Figure label={day.clockIn ? t.common.entry : t.common.exit} value={instantTime(day.clockIn ?? day.clockOut!)}>
-              {t.home.incomplete(day.clockIn !== null)}
-            </Figure>
-          )}
-          {kind === 'absent' && day?.absence && result && (
-            <Figure label={t.home.today} value={absenceLabel(day.absence.kind)} word>
-              {day.note || (result.balance < 0 ? t.home.fromTimeBank(formatDuration(result.balance)) : t.home.balanceUnchanged)}
-            </Figure>
-          )}
-          {live && due > 0 && day?.clockIn && (
-            <div
-              role="progressbar"
-              aria-label={t.home.progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.floor(live.progress * 100)}
-              className="flex flex-1 flex-col pt-5 short:pt-2"
-            >
-              <Hours from={day.clockIn} to={live.ordinary} progress={live.progress} early={live.earlyMark} />
-            </div>
-          )}
-          {kind === 'before' && due > 0 && (
-            <div className="flex flex-1 flex-col pt-5 short:pt-2"><Hours from={toInstant(now)} to={hypotheticalExit} progress={0} /></div>
-          )}
-          {kind === 'complete' && day?.clockIn && due > 0 && (
-            <div className="flex flex-1 flex-col pt-5 short:pt-2"><Hours from={day.clockIn} to={expectedExit(day)!} progress={1} /></div>
-          )}
-        </div>
+      {ticket ? <TicketFace {...face} onBreak={() => setSheet('break')} /> : <SkyFace {...face} />}
 
-        {kind !== 'absent' && (
-          <div className="timecard-stub grid grid-cols-3 items-start gap-2 bg-card px-5 pt-3 pb-4 short:pt-2 short:pb-3">
-            <Stamp label={t.common.entry} time={day?.clockIn ?? null} />
-            {day ? (
-              <button type="button" className="press -my-1 flex min-h-11 flex-col items-center rounded-xl py-1" onClick={() => setSheet('break')}>
-                <span className="text-sm text-muted">{t.common.break}</span>
-                <span className="mt-1 flex items-center font-mono text-lg leading-tight whitespace-nowrap">{day.breakMinutes} min<span className="sr-only">{t.home.editBreak}</span><ChevronRight size={16} className="-mr-1 text-muted" aria-hidden /></span>
-              </button>
-            ) : (
-              <p className="flex flex-col items-center">
-                <span className="text-sm text-muted">{t.common.break}</span>
-                <span className="mt-1 font-mono text-lg leading-tight whitespace-nowrap">{plan.breakMinutes} min</span>
-              </p>
-            )}
-            <Stamp label={t.common.exit} time={day?.clockOut ?? null} end />
-          </div>
-        )}
-      </section>
-
-      <div className="label flex min-h-16 items-center justify-between gap-2 bg-card py-2 pr-3 pl-5 short:min-h-14 short:py-1">
+      <div className="label flex min-h-17 items-center justify-between gap-2 rounded-3xl bg-card py-2.5 pr-2.5 pl-5 short:min-h-15 short:py-1.5 ticket:min-h-16 ticket:py-2 ticket:pr-3 ticket:short:min-h-14 ticket:short:py-1">
         <div>
           <p className="text-sm text-muted">{t.common.timeBank}</p>
           <p data-testid="total"><Balance minutes={total} className="text-2xl leading-tight font-bold" /></p>
         </div>
         {(kind === 'before' || kind === 'running') && due > 0 && !live?.overtimeMinutes && (
-          <Button tone="soft" className="min-h-11!" onClick={() => setSheet('early')}>{t.home.leaveEarly}</Button>
+          <Button tone={ticket ? 'soft' : 'primary'} className="ticket:min-h-11" onClick={() => setSheet('early')}>{t.home.leaveEarly}</Button>
         )}
       </div>
+
+      {!ticket && kind !== 'absent' && (day ? (
+        <button type="button" className="press flex min-h-12 items-center justify-between rounded-3xl bg-card px-5" onClick={() => setSheet('break')}>
+          <span className="text-muted">{t.common.lunchBreak}</span>
+          <span className="flex items-center gap-1 font-semibold">{day.breakMinutes} min<span className="sr-only">{t.home.editBreak}</span><ChevronRight size={18} className="text-muted" aria-hidden /></span>
+        </button>
+      ) : (
+        <p className="flex min-h-12 items-center justify-between rounded-3xl bg-card px-5">
+          <span className="text-muted">{t.common.lunchBreak}</span>
+          <span className="font-semibold">{plan.breakMinutes} min</span>
+        </p>
+      ))}
 
       <div className="grid justify-items-center gap-1 short:gap-0">
         {kind === 'before' && (
@@ -252,7 +230,7 @@ export function HomePage() {
           </PunchButton>
         )}
         {kind === 'complete' && (
-          <PunchButton className="bg-pos-soft text-pos opacity-100! shadow-none!" disabled>
+          <PunchButton className="bg-pos-soft text-pos ticket:opacity-100! ticket:shadow-none!" disabled>
             <CircleCheck size={24} aria-hidden /> {t.home.dayDone}
           </PunchButton>
         )}
@@ -355,76 +333,14 @@ function missingText({ clockIn, clockOut }: WorkDay): string {
   return clockIn ? t.home.missingExit : t.home.missingEntry
 }
 
-/** Ciò che conta adesso, grande e allineato a sinistra come su un cartellino. */
-function Figure({ label, value, word, children }: { label: string; value: string; word?: boolean; children: ReactNode }) {
-  return (
-    <>
-      <p className="font-medium text-muted">{label}</p>
-      <p
-        data-testid="hero-time"
-        className={cx(
-          '-ml-0.5 font-bold text-ink',
-          word
-            ? 'py-1 text-[clamp(2.25rem,min(12vw,7dvh),3.5rem)] leading-none tracking-tight text-balance short:text-[min(9vw,5.2dvh)]'
-            : 'text-[clamp(4rem,min(31vw,14dvh),8.5rem)] leading-[0.95] max-[359px]:text-[26vw] short:text-[min(26vw,12.25dvh)] tracking-[-0.05em]',
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-1.5 text-balance text-muted short:mt-1">{children}</p>
-    </>
-  )
-}
-
-/** Il turno a scomparti, uno per ogni ora: si riempiono man mano che il tempo passa. */
-function Hours({ from, to, progress, early = null }: { from: Instant; to: Instant; progress: number; early?: number | null }) {
-  const total = Math.max(1, minutesBetween(from, to))
-  const first = 60 - Number(instantTime(from).slice(3))
-  const marks = Array.from({ length: Math.max(0, Math.ceil((total - first) / 60)) }, (_, i) => first + i * 60)
-  return (
-    <div className="flex flex-1 flex-col justify-end" aria-hidden>
-      <div className="relative max-h-28 min-h-3 flex-1">
-        {[0, ...marks].map((start, i) => {
-          const end = marks[i] ?? total
-          const filled = Math.min(1, Math.max(0, (progress * total - start) / (end - start)))
-          return (
-            <span key={start} className="absolute inset-y-0 px-px" style={{ left: `${(start / total) * 100}%`, width: `${((end - start) / total) * 100}%` }}>
-              <span className="slot block h-full [--tint:var(--hour)]"><i className="origin-left!" style={{ transform: `scaleX(${filled})` }} /></span>
-            </span>
-          )
-        })}
-        {early !== null && <i className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded-full bg-ink" style={{ left: `${early * 100}%` }} />}
-      </div>
-      <div className="relative mt-1 h-4 font-mono text-xs leading-4 text-muted">
-        {marks.map((at) => at / total > 0.03 && at / total < 0.97 && (
-          <span key={at} className="absolute -translate-x-1/2" style={{ left: `${(at / total) * 100}%` }}>
-            {Number(instantTime(toInstant(Date.parse(from) + at * 60_000)).slice(0, 2))}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/** Un orario timbrato, oppure la casella ancora vuota. */
-function Stamp({ label, time, end }: { label: string; time: Instant | null; end?: boolean }) {
-  // Il timbro cade solo quando si timbra, non a ogni apertura della Home.
-  const [atOpening] = useState(time)
-  return (
-    <p className={cx('flex flex-col', end ? 'items-end' : 'items-start')}>
-      <span className="text-sm text-muted">{label}</span>
-      <span className={cx('mt-1 font-mono text-lg leading-tight', time ? 'stamp' : 'stamp-blank', time !== atOpening && 'stamp-in')}>{time ? instantTime(time) : '--:--'}</span>
-    </p>
-  )
-}
-
 function PunchButton({ className, ...props }: React.ComponentProps<'button'>) {
   return (
     <button
       type="button"
       {...props}
       className={cx(
-        'key flex min-h-[4.5rem] w-full items-center justify-center gap-3 rounded-3xl text-xl font-bold short:min-h-15',
+        'key press flex min-h-[4.75rem] w-full items-center justify-center gap-3 rounded-[1.75rem] text-xl font-bold tracking-wide uppercase short:min-h-16',
+        'ticket:min-h-[4.5rem] ticket:rounded-3xl ticket:tracking-normal ticket:normal-case ticket:short:min-h-15',
         className,
       )}
     />
@@ -436,7 +352,7 @@ function QuietButton(props: React.ComponentProps<'button'>) {
     <button
       type="button"
       {...props}
-      className="press inline-flex min-h-11 items-center gap-2 rounded-xl px-3 font-medium text-ink underline decoration-(--axis) underline-offset-4"
+      className="press inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary ticket:text-base ticket:font-medium ticket:text-ink ticket:underline ticket:decoration-(--axis) ticket:underline-offset-4"
     />
   )
 }
@@ -445,7 +361,7 @@ function Banner({
   icon, children, onClick, href,
 }: { icon: ReactNode; children: ReactNode; onClick?: () => void; href?: string }) {
   const className =
-    'press fade-in flex min-h-12 w-full items-center gap-3 rounded-2xl border border-dashed border-(--nav-ink) bg-warn-soft px-4 py-2 text-left text-sm font-semibold text-warn'
+    'press fade-in flex min-h-12 w-full items-center gap-3 rounded-2xl bg-warn-soft px-4 py-2 text-left text-sm font-semibold text-warn ticket:border ticket:border-dashed ticket:border-(--nav-ink)'
   const content = (
     <>
       {icon}
