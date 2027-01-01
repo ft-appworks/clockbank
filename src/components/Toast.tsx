@@ -36,14 +36,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={show}>
       {children}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-20 flex justify-center px-4"
-      >
+      {/* Fisso è solo l'avviso, non il contenitore: Safari tinge la fascia in alto finché ne trova uno. */}
+      <div aria-live="polite">
         {shown && (
           <div
             key={shown.id}
-            className="toast-in pointer-events-auto flex min-h-13 w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-1.5 pr-2 pl-4 text-[0.95rem] text-bg shadow-lg"
+            className="toast-in fixed inset-x-4 top-[max(0.5rem,env(safe-area-inset-top))] z-20 mx-auto flex min-h-13 max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-1.5 pr-2 pl-4 text-[0.95rem] text-bg shadow-lg"
           >
             <span className="py-2">{shown.message}</span>
             <button

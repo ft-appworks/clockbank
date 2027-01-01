@@ -197,9 +197,10 @@
     opacity: 0;
   }
 }
+/* Non entra dall'alto: entro 4 punti dal bordo Safari ne userebbe il colore per la fascia in alto. */
 @keyframes toast-in {
   from {
-    transform: translateY(-12px);
+    transform: scale(0.94);
     opacity: 0;
   }
 }
